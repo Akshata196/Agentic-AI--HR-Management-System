@@ -1,75 +1,18 @@
-# from collections import defaultdict
-# from datetime import date
-# from typing import Dict, Any
-# from hrms.schemas import LeaveApplyRequest
-
-
-# class LeaveManager:
-#     """Leave operations for the current in-memory prototype.
-
-#     The storage implementation will be replaced by SQLite in the persistence phase.
-#     All history entries use one consistent dictionary schema.
-#     """
-#     def __init__(self):
-#         self.employee_leaves: Dict[str, Dict[str, Any]] = {}
-
-#     def register_employee(self, employee_id: str, balance: int = 20) -> None:
-#         if employee_id not in self.employee_leaves:
-#             self.employee_leaves[employee_id] = {"balance": balance, "history": [], "pending": []}
-
-#     def get_leave_balance(self, employee_id: str) -> dict:
-#         data = self.employee_leaves.get(employee_id)
-#         if data is None:
-#             raise ValueError(f"Employee ID '{employee_id}' not found.")
-#         return {"emp_id": employee_id, "balance": data["balance"]}
-
-#     def apply_leave(self, req: LeaveApplyRequest) -> dict:
-#         data = self.employee_leaves.get(req.emp_id)
-#         if data is None:
-#             raise ValueError(f"Employee ID '{req.emp_id}' not found.")
-#         dates = sorted(set(req.leave_dates))
-#         if not dates:
-#             raise ValueError("At least one leave date is required.")
-#         if len(dates) != len(req.leave_dates):
-#             raise ValueError("Duplicate leave dates are not allowed.")
-#         if any(day < date.today() for day in dates):
-#             raise ValueError("Leave dates cannot be in the past.")
-#         requested = len(dates)
-#         if data["balance"] < requested:
-#             raise ValueError(f"Insufficient leave balance: requested {requested}, available {data['balance']}.")
-#         # Current demo behavior: apply immediately. The approval workflow phase changes this to pending.
-#         request_id = max((row["request_id"] for row in data["history"]), default=0) + 1
-#         for day in dates:
-#             data["history"].append({"emp_id": req.emp_id, "leave_date": day.isoformat(), "request_id": request_id})
-#         data["balance"] -= requested
-#         return {"status": "approved", "emp_id": req.emp_id, "days_applied": requested, "remaining_balance": data["balance"], "request_id": request_id}
-
-#     def get_leave_history(self, employee_id: str) -> dict:
-#         data = self.employee_leaves.get(employee_id)
-#         if data is None:
-#             raise ValueError(f"Employee ID '{employee_id}' not found.")
-#         return {"emp_id": employee_id, "history": list(data["history"])}
-
-
-
-
-
 import json
-from datetime import date, datetime, UTC
+from datetime import UTC, date, datetime
 
 from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 
 from hrms.database import SessionLocal
 from hrms.models import (
+    AuditLog,
     Employee,
     LeaveBalance,
     LeaveHistory,
     LeaveRequest,
-     AuditLog,
 )
 from hrms.schemas import LeaveApplyRequest
-
 
 
 class LeaveManager:
@@ -239,7 +182,7 @@ class LeaveManager:
                 ],
             }
 
-    
+
     def submit_leave_request(
         self,
         employee_id: str,

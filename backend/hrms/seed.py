@@ -1,4 +1,9 @@
 
+"""Generic demo-data seeding with fictional people (``python -m hrms.seed``).
+
+The data is deterministic (fixed random seed) and idempotent: re-running never
+duplicates rows. All names and e-mail addresses are fictional.
+"""
 import random
 from datetime import date, datetime, timedelta
 
@@ -13,7 +18,9 @@ from hrms import (
 )
 from hrms.database import SessionLocal
 from hrms.models import Employee, LeaveBalance, LeaveHistory, Meeting, Ticket
-from hrms.schemas import LeaveApplyRequest, MeetingBase, TicketCreate
+from hrms.schemas import MeetingBase, TicketCreate
+
+SEED = 42
 
 
 def seed_services(
@@ -22,7 +29,8 @@ def seed_services(
     meeting_manager,
     ticket_manager,
 ):
-    """Seed sample HR data without duplicating existing records."""
+    """Seed fictional HR data without duplicating existing records."""
+    rng = random.Random(SEED)
 
     employees_data = [
         {"emp_id": "E001", "name": "Sarah Johnson", "manager_id": None,
@@ -69,7 +77,7 @@ def seed_services(
             continue
 
         if not balance_exists:
-            leave_manager.register_employee(emp_id, balance=random.randint(5, 20))
+            leave_manager.register_employee(emp_id, balance=rng.randint(5, 20))
 
         if not history_exists:
             # Seed historical dates directly. These are historical records,
@@ -77,11 +85,11 @@ def seed_services(
             with SessionLocal() as db:
                 request_id = db.scalar(select(func.max(LeaveHistory.request_id)))
                 request_id = (request_id or 0) + 1
-                num_leaves = random.randint(1, 5)
+                num_leaves = rng.randint(1, 5)
                 history_rows = []
 
                 for _ in range(num_leaves):
-                    leave_date = current_date - timedelta(days=random.randint(1, 90))
+                    leave_date = current_date - timedelta(days=rng.randint(1, 90))
                     history_rows.append(
                         LeaveHistory(
                             emp_id=emp_id,
@@ -91,8 +99,8 @@ def seed_services(
                     )
                     request_id += 1
 
-                    if random.random() > 0.7:
-                        for offset in range(1, random.randint(2, 5)):
+                    if rng.random() > 0.7:
+                        for offset in range(1, rng.randint(2, 5)):
                             history_rows.append(
                                 LeaveHistory(
                                     emp_id=emp_id,
@@ -133,7 +141,7 @@ def seed_services(
                         MeetingBase(
                             emp_id=emp_id,
                             meeting_dt=meeting_dt,
-                            topic=random.choice(meeting_types),
+                            topic=rng.choice(meeting_types),
                         )
                     )
                 except ValueError:
@@ -162,13 +170,13 @@ def seed_services(
     ]
 
     if ticket_count == 0:
-        for _ in range(random.randint(8, 15)):
-            employee_data = random.choice(employees_data)
+        for _ in range(rng.randint(8, 15)):
+            employee_data = rng.choice(employees_data)
             ticket_manager.create_ticket(
                 TicketCreate(
                     emp_id=employee_data["emp_id"],
-                    item=random.choice(ticket_items),
-                    reason=random.choice(ticket_reasons),
+                    item=rng.choice(ticket_items),
+                    reason=rng.choice(ticket_reasons),
                 )
             )
 
@@ -190,25 +198,22 @@ def seed_services(
         }
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """CLI entry point: create tables if needed, then seed demo data."""
     from hrms.database import init_db
 
     init_db()
-
-    employee_manager = EmployeeManager()
-    leave_manager = LeaveManager()
-    meeting_manager = MeetingManager()
-    ticket_manager = TicketManager()
-
     result = seed_services(
-        employee_manager,
-        leave_manager,
-        meeting_manager,
-        ticket_manager,
+        EmployeeManager(),
+        LeaveManager(),
+        MeetingManager(),
+        TicketManager(),
     )
-
     print(f"Employees in database: {result['employees']}")
     print(f"Leave records in database: {result['leave_records']}")
     print(f"Meetings in database: {result['meetings']}")
     print(f"Tickets in database: {result['tickets']}")
-    print(leave_manager.get_leave_history("E004"))
+
+
+if __name__ == "__main__":
+    main()

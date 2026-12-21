@@ -1,19 +1,12 @@
 
-import os
-import logging
 from datetime import date, datetime
-from typing import Dict, List, Optional
 
-from dotenv import load_dotenv
 from mcp.server.fastmcp import FastMCP
-from hrms.audit_manager import AuditManager
-
 
 from emails import EmailSender
 from hrms import (
     EmployeeCreate,
     EmployeeManager,
-    LeaveApplyRequest,
     LeaveManager,
     MeetingCancelRequest,
     MeetingCreate,
@@ -22,13 +15,13 @@ from hrms import (
     TicketManager,
     TicketStatusUpdate,
 )
+from hrms.audit_manager import AuditManager
+from hrms.config import get_settings
 from hrms.database import init_db
+from hrms.seed import seed_services
 from observability import observed
-from utils import seed_services
 
-
-# Load environment variables before initializing services.
-load_dotenv()
+settings = get_settings()
 
 # Initialize the database tables before any manager queries them.
 init_db()
@@ -52,8 +45,8 @@ seed_services(
 emailer = EmailSender(
     smtp_server="smtp.gmail.com",
     port=587,
-    username=os.getenv("CB_EMAIL"),
-    password=os.getenv("CB_EMAIL_PWD"),
+    username=settings.cb_email,
+    password=settings.cb_email_pwd,
     use_tls=True,
 )
 
@@ -63,8 +56,8 @@ mcp = FastMCP("hr-assist")
 @observed()
 def add_employee(
     emp_name: str,
-    manager_id: Optional[str] = None,
-    email: Optional[str] = None,
+    manager_id: str | None = None,
+    email: str | None = None,
 ) -> str:
     """Add an employee to the HRMS system."""
     emp = EmployeeCreate(
@@ -80,11 +73,11 @@ def add_employee(
 
 @mcp.tool()
 @observed()
-def get_employee_details(name: str) -> Dict:
-    
+def get_employee_details(name: str) -> dict:
+
     """Get employee details by exact employee name."""
 
-    
+
     matches = employee_manager.search_employee_by_name(name)
 
     if not matches:
@@ -102,14 +95,14 @@ def get_employee_details(name: str) -> Dict:
 @mcp.tool()
 @observed()
 def send_email(
-    to_emails: List[str],
+    to_emails: list[str],
     subject: str,
     body: str,
     html: bool = False,
 ) -> dict:
     """Send email only to recipients on the configured corporate domain."""
-    username = os.getenv("CB_EMAIL")
-    password = os.getenv("CB_EMAIL_PWD")
+    username = settings.cb_email
+    password = settings.cb_email_pwd
 
     if not username or not password:
         raise ValueError(
@@ -120,12 +113,7 @@ def send_email(
     if not to_emails:
         raise ValueError("At least one recipient email address is required.")
 
-    allowed_domain = (
-        os.getenv("HR_ALLOWED_EMAIL_DOMAIN", "atliq.com")
-        .strip()
-        .lower()
-        .lstrip("@")
-    )
+    allowed_domain = settings.allowed_email_domain
 
     invalid = [
         address
@@ -176,9 +164,9 @@ def update_ticket_status(ticket_id: str, status: str) -> str:
 @mcp.tool()
 @observed()
 def list_tickets(
-    employee_id: Optional[str] = None,
-    status: Optional[str] = None,
-) -> List[Dict[str, str]]:
+    employee_id: str | None = None,
+    status: str | None = None,
+) -> list[dict[str, str]]:
     """List tickets, optionally filtering by employee and status."""
     return ticket_manager.list_tickets(
         employee_id=employee_id,
@@ -193,7 +181,7 @@ def schedule_meeting(
     employee_id: str,
     meeting_datetime: datetime,
     topic: str,
-    attendee_ids: Optional[List[str]] = None,
+    attendee_ids: list[str] | None = None,
 ) -> str:
     """Schedule one meeting for an employee and optional additional attendees."""
     meeting_req = MeetingCreate(
@@ -208,7 +196,7 @@ def schedule_meeting(
 
 @mcp.tool()
 @observed()
-def get_meetings(employee_id: str) -> List[Dict]:
+def get_meetings(employee_id: str) -> list[dict]:
     """Get the meetings scheduled for an employee."""
     return meeting_manager.get_meetings(employee_id)
 
@@ -218,7 +206,7 @@ def get_meetings(employee_id: str) -> List[Dict]:
 def cancel_meeting(
     employee_id: str,
     meeting_datetime: datetime,
-    topic: Optional[str] = None,
+    topic: str | None = None,
 ) -> str:
     """Cancel a meeting, optionally matching its topic."""
     meeting_req = MeetingCancelRequest(
@@ -231,14 +219,14 @@ def cancel_meeting(
 
 @mcp.tool()
 @observed()
-def get_employee_leave_balance(emp_id: str) -> Dict:
+def get_employee_leave_balance(emp_id: str) -> dict:
     """Get an employee's current leave balance."""
     return leave_manager.get_leave_balance(emp_id)
 
 
 
 @observed()
-def apply_leave(emp_id: str, leave_dates: List[date]) -> str:
+def apply_leave(emp_id: str, leave_dates: list[date]) -> str:
     """Legacy direct leave application; use submit_leave_request instead."""
     return (
         "This legacy tool is disabled. "
@@ -280,11 +268,7 @@ def decide_leave_request(
     decision: str,
 ) -> dict:
     """Approve or reject a pending leave request; approver must be allowlisted."""
-    allowed_approvers = {
-        item.strip()
-        for item in os.getenv("HR_APPROVER_IDS", "").split(",")
-        if item.strip()
-    }
+    allowed_approvers = settings.approver_ids
 
     if not allowed_approvers:
         return {"error": "Leave approval is not configured."}
@@ -303,14 +287,14 @@ def decide_leave_request(
 
 @mcp.tool()
 @observed()
-def get_leave_history(emp_id: str) -> Dict:
+def get_leave_history(emp_id: str) -> dict:
     """Get an employee's leave history."""
     return leave_manager.get_leave_history(emp_id)
 
 
 @mcp.tool()
 @observed()
-def get_manager(emp_id: str) -> Dict:
+def get_manager(emp_id: str) -> dict:
     """Return an employee's manager."""
     return {
         "emp_id": emp_id,
@@ -321,7 +305,7 @@ def get_manager(emp_id: str) -> Dict:
 
 @mcp.tool()
 @observed()
-def get_direct_reports(manager_id: str) -> Dict:
+def get_direct_reports(manager_id: str) -> dict:
     """Return the IDs of employees who report directly to a manager."""
     return {
         "manager_id": manager_id,

@@ -12,18 +12,18 @@ Each phase ends with: tests passing, ROADMAP ticked, PROGRESS.md updated, one gi
 - [x] Create `docs/PROGRESS.md`
 
 ## Phase 1 – Cleanup and structure
-- [ ] Restructure into `backend/` (Python) and `frontend/` (empty for now).
+- [x] Restructure into `backend/` (Python) and `frontend/` (empty for now).
       Keep `hrms/` as the service layer package inside backend
-- [ ] Keep the MCP server working (`backend/mcp_server.py`); update README with the new
+- [x] Keep the MCP server working (`backend/mcp_server.py`); update README with the new
       Claude Desktop config path
-- [ ] Move `test_smtp.py` to `backend/scripts/` so pytest never collects it
-- [ ] Remove `employee_manager_old.py` (after confirming nothing imports it)
-- [ ] Replace `initialize_akshata_balance.py` and seed logic with a generic
+- [x] Move `test_smtp.py` to `backend/scripts/` so pytest never collects it
+- [x] Remove `employee_manager_old.py` (after confirming nothing imports it)
+- [x] Replace `initialize_akshata_balance.py` and seed logic with a generic
       `seed` command creating fictional demo data (no real names/emails)
-- [ ] Replace `migrate_leave_unique_constraint.py` with Alembic migrations
-- [ ] Central config with pydantic-settings (all env vars documented in `.env.example`)
-- [ ] Add ruff config; fix lint issues
-- [ ] All tests pass from `backend/`
+- [x] Replace `migrate_leave_unique_constraint.py` with Alembic migrations
+- [x] Central config with pydantic-settings (all env vars documented in `.env.example`)
+- [x] Add ruff config; fix lint issues
+- [x] All tests pass from `backend/`
 
 ## Phase 2 – Bug fixes and security hardening
 - [ ] Fix approver spoofing: decisions use the authenticated user, not a passed-in id

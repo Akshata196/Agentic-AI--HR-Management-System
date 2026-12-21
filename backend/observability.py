@@ -3,20 +3,22 @@
 import contextvars
 import functools
 import logging
-import os
 import time
 import uuid
 from collections import Counter
-from typing import Any, Callable
+from collections.abc import Callable
 from logging.handlers import RotatingFileHandler
+from typing import Any
 
+from hrms.config import get_settings
 
-log_level = os.getenv("LOG_LEVEL", "INFO").upper()
+_settings = get_settings()
+log_level = _settings.log_level.upper()
 
-os.makedirs("logs", exist_ok=True)
+_settings.log_dir.mkdir(parents=True, exist_ok=True)
 
 file_handler = RotatingFileHandler(
-    "logs/atliq_hr_assist.log",
+    _settings.log_dir / "atliq_hr_assist.log",
     maxBytes=5_000_000,
     backupCount=3,
     encoding="utf-8",

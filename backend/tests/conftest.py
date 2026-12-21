@@ -1,18 +1,9 @@
-
-import sys
-from pathlib import Path
-
-PROJECT_ROOT = Path(__file__).resolve().parent.parent
-
-if str(PROJECT_ROOT) not in sys.path:
-    sys.path.insert(0, str(PROJECT_ROOT))
-
+"""Test fixtures: every test gets its own temporary SQLite database."""
 import pytest
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 
 from hrms.database import Base
-import hrms.models  # Register all ORM models
 
 
 @pytest.fixture(autouse=True)

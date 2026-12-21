@@ -1,16 +1,10 @@
 
-import os
-
-from dotenv import load_dotenv
 from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-load_dotenv()
+from hrms.config import get_settings
 
-DATABASE_URL = os.getenv(
-    "DATABASE_URL",
-    "sqlite:///./atliq_hr.db",
-)
+DATABASE_URL = get_settings().database_url
 
 # SQLite needs this option for connections used across normal
 # application threads. It does not make sessions thread-safe.
@@ -39,7 +33,7 @@ class Base(DeclarativeBase):
 
 
 def init_db() -> None:
-    """Create database tables for the declared models."""
+    """Create tables for the declared models (quick start; Alembic is the schema authority)."""
     from hrms import models  # noqa: F401
 
     Base.metadata.create_all(bind=engine)

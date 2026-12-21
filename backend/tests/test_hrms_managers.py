@@ -1,17 +1,25 @@
-from datetime import date, timedelta, datetime
+from datetime import date, datetime, timedelta
+
 import pytest
+from sqlalchemy import select
+
+import hrms.leave_manager as leave_manager_module
 from hrms import leave_manager
 from hrms.employee_manager import EmployeeManager
 from hrms.leave_manager import LeaveManager
 from hrms.meeting_manager import MeetingManager
-from hrms.ticket_manager import TicketManager
-from hrms.schemas import EmployeeCreate, LeaveApplyRequest, MeetingCreate, TicketCreate, TicketStatusUpdate
-# from hrms.database import SessionLocal
-from hrms.models import LeaveBalance
-import hrms.leave_manager as leave_manager_module
 
-from sqlalchemy import select
-from hrms.models import AuditLog
+# from hrms.database import SessionLocal
+from hrms.models import AuditLog, LeaveBalance
+from hrms.schemas import (
+    EmployeeCreate,
+    LeaveApplyRequest,
+    MeetingCreate,
+    TicketCreate,
+    TicketStatusUpdate,
+)
+from hrms.ticket_manager import TicketManager
+
 
 def create_test_employee(emp_id="E001"):
     manager = EmployeeManager()
@@ -253,12 +261,13 @@ def test_leave_balance_unchanged_after_rejected_request():
     assert manager.get_leave_history("E001")["history"] == []
 
 
-    
+
 
 def test_database_rejects_duplicate_employee_leave_date():
     from sqlalchemy.exc import IntegrityError
-    from hrms.models import LeaveHistory
+
     import hrms.leave_manager as leave_manager_module
+    from hrms.models import LeaveHistory
 
     create_test_employee()
     manager = LeaveManager()
@@ -307,7 +316,7 @@ def test_leave_request_starts_pending_without_deducting_balance():
     assert result["days_requested"] == 2
     assert manager.get_leave_balance("E001")["balance"] == 5
 
-    
+
 
     with leave_manager_module.SessionLocal() as db:
        request = db.get(LeaveRequest, result["request_id"])

@@ -1,14 +1,15 @@
-from pydantic import BaseModel, Field, ConfigDict
-from typing import Optional, List, Literal
 from datetime import date, datetime
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 # Employee schemas
 class EmployeeBase(BaseModel):
     emp_id: str = Field(..., description="Unique employee identifier")
     name: str = Field(..., description="Full name of the employee")
-    manager_id: Optional[str] = Field(None, description="Manager's employee ID, if any")
-    email: Optional[str] = Field(None, description="Email address of the employee")
+    manager_id: str | None = Field(None, description="Manager's employee ID, if any")
+    email: str | None = Field(None, description="Email address of the employee")
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -16,8 +17,8 @@ class EmployeeBase(BaseModel):
 class EmployeeCreate(BaseModel):
     emp_id: str = Field(..., description="Unique employee identifier")
     name: str = Field(..., description="Full name of the employee")
-    manager_id: Optional[str] = Field(None, description="Manager's employee ID, if any")
-    email: Optional[str] = Field(None, description="Email address of the employee")
+    manager_id: str | None = Field(None, description="Manager's employee ID, if any")
+    email: str | None = Field(None, description="Email address of the employee")
 
 
 class EmployeeRead(EmployeeBase):
@@ -43,14 +44,14 @@ class LeaveHistoryItem(BaseModel):
 
 class LeaveApplyRequest(BaseModel):
     emp_id: str = Field(..., description="Employee identifier")
-    leave_dates: List[date] = Field(..., description="List of leave dates to apply for")
+    leave_dates: list[date] = Field(..., description="List of leave dates to apply for")
 
 
 # Meeting schemas
 
 class MeetingBase(BaseModel):
     emp_id: str = Field(..., description="Primary employee identifier")
-    attendee_ids: List[str] = Field(
+    attendee_ids: list[str] = Field(
         default_factory=list,
         description="Additional employee IDs attending the meeting",
     )
@@ -74,7 +75,7 @@ class MeetingRead(MeetingBase):
 class MeetingCancelRequest(BaseModel):
     emp_id: str = Field(..., description="Employee identifier")
     meeting_dt: datetime = Field(..., description="DateTime of meeting to cancel")
-    topic: Optional[str] = Field(None, description="Optional topic to match if multiple at same time")
+    topic: str | None = Field(None, description="Optional topic to match if multiple at same time")
 
 
 # Ticket schemas

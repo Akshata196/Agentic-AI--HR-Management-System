@@ -4,21 +4,17 @@ import os
 import smtplib
 import ssl
 from email.message import EmailMessage
-from typing import List, Optional
-from dotenv import load_dotenv
-
-load_dotenv()
 
 
 class EmailSender:
-    def __init__(self, smtp_server: str, port: int, username: Optional[str], password: Optional[str], use_tls: bool = True):
+    def __init__(self, smtp_server: str, port: int, username: str | None, password: str | None, use_tls: bool = True):
         self.smtp_server, self.port = smtp_server, port
         self.username, self.password = username, password
         self.use_tls = use_tls
 
-    def send_email(self, subject: str, body: str, to_emails: List[str] | str,
-                   from_email: Optional[str] = None, html: bool = False,
-                   attachments: Optional[List[str]] = None) -> dict:
+    def send_email(self, subject: str, body: str, to_emails: list[str] | str,
+                   from_email: str | None = None, html: bool = False,
+                   attachments: list[str] | None = None) -> dict:
         if not self.username or not self.password:
             raise RuntimeError("Email is not configured. Set CB_EMAIL and CB_EMAIL_PWD in your local .env file.")
         recipients = to_emails if isinstance(to_emails, list) else [to_emails]
@@ -35,7 +31,9 @@ class EmailSender:
             mime_type, _ = mimetypes.guess_type(file_path)
             maintype, subtype = (mime_type or "application/octet-stream").split("/", 1)
             with open(file_path, "rb") as stream:
-                msg.add_attachment(stream.read(), maintype=maintype, subtype=subtype, filename=os.path.basename(file_path))
+                msg.add_attachment(
+                    stream.read(), maintype=maintype, subtype=subtype, filename=os.path.basename(file_path)
+                )
         context = ssl.create_default_context()
         try:
             if self.use_tls:

@@ -299,7 +299,7 @@ The architecture infographic summarizes the system components and the employee o
                            |
                            v
                     Python MCP Server
-                       server.py
+                    backend/mcp_server.py
                            |
           +----------------+----------------+
           |                |                |
@@ -329,7 +329,7 @@ The architecture infographic summarizes the system components and the employee o
 |---|---|
 | Claude Desktop | Natural-language interface and MCP client |
 | MCP | Standardized protocol for tool discovery and invocation |
-| `server.py` | Registers MCP tools, validates inputs, and routes calls |
+| `backend/mcp_server.py` | Registers MCP tools, validates inputs, and routes calls |
 | Employee manager | Employee operations and leave-balance initialization |
 | Leave manager | Leave submission, decisions, balances, and history |
 | Meeting manager | Meeting scheduling, attendees, conflicts, and cancellation |
@@ -377,59 +377,43 @@ The architecture infographic summarizes the system components and the employee o
 ## 📂 Project Structure
 
 ```text
-Agentic-AI--HR-Management-System/
+atliq-hr-assist/
+├── backend/
+│   ├── alembic/              # Alembic migrations (alembic/versions/0001_baseline_schema.py)
+│   ├── alembic.ini
+│   ├── evaluation/
+│   ├── hrms/                 # service layer (business logic)
+│   │   ├── config.py         # pydantic-settings: every env var
+│   │   ├── seed.py           # fictional demo data: python -m hrms.seed
+│   │   ├── audit_manager.py, employee_manager.py, leave_manager.py,
+│   │   ├── meeting_manager.py, ticket_manager.py, models.py, schemas.py, database.py
+│   ├── scripts/smtp_check.py # manual SMTP login check (not a test)
+│   ├── tests/
+│   ├── emails.py
+│   ├── mcp_server.py         # MCP server entry point
+│   ├── observability.py
+│   └── pyproject.toml
+├── frontend/                 # empty until Phase 5
+├── docs/
 ├── Demo/
-│   ├── SS1.png
-│   └── SS2.png
-├── evaluation/
-│   ├── __init__.py
-│   ├── dataset.json
-│   ├── metrics.py
-│   └── results/
-├── hrms/
-│   ├── __init__.py
-│   ├── audit_manager.py
-│   ├── database.py
-│   ├── employee_manager.py
-│   ├── employee_manager_old.py
-│   ├── leave_manager.py
-│   ├── meeting_manager.py
-│   ├── models.py
-│   ├── schemas.py
-│   └── ticket_manager.py
-├── policies/
-├── tests/
-│   ├── conftest.py
-│   ├── test_emails.py
-│   └── test_hrms_managers.py
 ├── .env.example
-├── .gitignore
-├── .python-version
-├── emails.py
-├── initialize_akshata_balance.py
-├── main.py
-├── migrate_leave_unique_constraint.py
-├── observability.py
-├── pyproject.toml
-├── README.md
-├── server.py
-├── test_smtp.py
-├── utils.py
-└── uv.lock
+└── CLAUDE.md
 ```
 
 ### Important Modules
 
 | File | Description |
 |---|---|
-| `server.py` | MCP server and tool registration |
-| `hrms/employee_manager.py` | Employee operations and balance initialization |
-| `hrms/leave_manager.py` | Leave submission, approval, rejection, and history |
-| `hrms/meeting_manager.py` | Meeting scheduling and attendee management |
-| `hrms/ticket_manager.py` | Ticket business logic |
-| `hrms/audit_manager.py` | Audit-log retrieval |
-| `hrms/models.py` | SQLAlchemy database models |
-| `hrms/schemas.py` | Structured request schemas |
+| `backend/mcp_server.py` | MCP server and tool registration |
+| `backend/hrms/config.py` | Central settings (pydantic-settings) |
+| `backend/hrms/seed.py` | Fictional demo-data seeding |
+| `backend/hrms/employee_manager.py` | Employee operations and balance initialization |
+| `backend/hrms/leave_manager.py` | Leave submission, approval, rejection, and history |
+| `backend/hrms/meeting_manager.py` | Meeting scheduling and attendee management |
+| `backend/hrms/ticket_manager.py` | Ticket business logic |
+| `backend/hrms/audit_manager.py` | Audit-log retrieval |
+| `backend/hrms/models.py` | SQLAlchemy database models |
+| `backend/hrms/schemas.py` | Structured request schemas |
 | `hrms/database.py` | Database configuration |
 | `emails.py` | Email functionality |
 | `observability.py` | Instrumentation and logging support |
@@ -565,9 +549,12 @@ cd Agentic-AI--HR-Management-System
 
 ### 2. Install dependencies
 
-```bash
+```powershell
+cd backend
 uv sync
 ```
+
+All backend commands below are run from the `backend/` folder.
 
 ### 3. Create the local environment file
 
@@ -577,20 +564,27 @@ PowerShell:
 Copy-Item .env.example .env
 ```
 
-Edit `.env` and configure the values needed for your local environment. Keep actual credentials private.
+Run this from the repository root (a `.env` in `backend/` also works). Edit `.env` and configure the values needed for your local environment. Keep actual credentials private.
 
 ### 4. Initialize or verify the database
 
-Review the current database setup in `hrms/database.py` and the initialization logic before running initialization or migration scripts.
+The schema is managed by Alembic. From `backend/`:
 
-Back up any existing database before performing migrations.
+```powershell
+uv run alembic upgrade head      # create / upgrade tables
+uv run python -m hrms.seed       # optional: fictional demo data (idempotent)
+```
+
+Already have a database from before the restructure? It is not moved automatically (the default
+is now `backend/atliq_hr.db`). Copy your old `atliq_hr.db` there, then run
+`uv run alembic stamp head` so Alembic treats it as up to date. Back it up first.
 
 ### 5. Start the MCP server
 
-From the project root:
+From `backend/`:
 
-```bash
-uv run python server.py
+```powershell
+uv run python mcp_server.py
 ```
 
 The server is designed to communicate with an MCP client; it does not necessarily serve a browser-based webpage.
@@ -607,9 +601,9 @@ Example for Windows:
 {
   "mcpServers": {
     "atliq-hr-assist-upgraded": {
-      "command": "D:\\Projects\\atliq-hr-assist-upgrade-phase1\\atliq-hr-assist\\.venv\\Scripts\\python.exe",
+      "command": "D:\\Projects\\atliq-hr-assist-upgrade-phase1\\atliq-hr-assist\\backend\\.venv\\Scripts\\python.exe",
       "args": [
-        "D:\\Projects\\atliq-hr-assist-upgrade-phase1\\atliq-hr-assist\\server.py"
+        "D:\\Projects\\atliq-hr-assist-upgrade-phase1\\atliq-hr-assist\\backend\\mcp_server.py"
       ]
     }
   }
@@ -633,8 +627,10 @@ After updating the configuration:
 
 Run the automated test suite:
 
-```bash
+```powershell
+cd backend
 uv run pytest -q
+uv run ruff check .
 ```
 
 The test suite previously passed with **28 tests** after the multi-attendee meeting changes and after disabling the legacy direct-leave MCP wrapper. Rerun the command after future changes to verify the current state.
