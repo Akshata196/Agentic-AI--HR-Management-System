@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { DataTable, type Column } from "@/components/ui/DataTable";
-import { Avatar, Badge, Card, EmptyState, Input, PageHeader, QueryBoundary, Select, Tabs, statusTone } from "@/components/ui";
+import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, QueryBoundary, Select, Tabs, statusTone } from "@/components/ui";
+import { isHR, useAuth } from "@/lib/auth";
 import { useEmployees } from "@/lib/queries";
 import type { Employee } from "@/lib/types";
 
@@ -29,6 +30,7 @@ export function OrgChart({ employees }: { employees: Employee[] }) {
 export default function Employees() {
   const query = useEmployees();
   const navigate = useNavigate();
+  const { user } = useAuth();
   const [view, setView] = useState<"table" | "org">("table");
   const [search, setSearch] = useState("");
   const [dept, setDept] = useState("");
@@ -49,7 +51,7 @@ export default function Employees() {
 
   return (
     <>
-      <PageHeader title="Employees" description="Company directory." />
+      <PageHeader title="Employees" description="Company directory." actions={isHR(user) && <Button onClick={() => navigate("/workflows?new=1")}>Onboard new employee</Button>} />
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <Tabs tabs={[{ id: "table", label: "Directory" }, { id: "org", label: "Org chart" }]} value={view} onChange={setView} />
         {view === "table" && (

@@ -26,7 +26,7 @@ type TicketForm = z.infer<typeof ticketSchema>;
 
 export function TicketCard({ t, canMove, onMove, owner }: { t: Ticket; canMove: boolean; onMove: (s: string) => void; owner: string }) {
   return (
-    <Card className="space-y-2 p-3">
+    <Card className={cn("space-y-2 p-3", canMove && "cursor-grab active:cursor-grabbing")} draggable={canMove} onDragStart={(e) => e.dataTransfer.setData("text/ticket", t.ticket_id)}>
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-medium">{t.item}</p>
         <Badge tone={PRIORITY_TONE[t.priority] ?? "neutral"}>{t.priority}</Badge>
@@ -69,13 +69,15 @@ export default function Tickets() {
   return (
     <>
       <PageHeader title="Tickets" description="IT and HR requests with priority and SLA." actions={<Button onClick={() => setOpen(true)}><Plus className="h-4 w-4" />New ticket</Button>} />
+      <p className="mb-3 text-sm text-muted-foreground">{isHR(user) ? "Drag a card to another column (or use the dropdown on the card) to change its status." : "Only HR can change ticket status. You can create tickets and follow their progress here."}</p>
       <QueryBoundary query={query} isEmpty={(d) => d.length === 0} empty={<EmptyState title="No tickets" hint="Create one for a laptop, access or any request." />}>
         {(rows) => (
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
             {STATUSES.map((status) => {
               const col = rows.filter((t) => t.status === status);
               return (
-                <section key={status} aria-label={status} className="rounded-xl bg-muted/50 p-3">
+                <section key={status} aria-label={status} className="rounded-xl bg-muted/50 p-3" onDragOver={(e) => { if (isHR(user)) e.preventDefault(); }}
+                  onDrop={(e) => { const id = e.dataTransfer.getData("text/ticket"); const t = rows.find((x) => x.ticket_id === id); if (isHR(user) && t && t.status !== status) move.mutate({ id, status }); }}>
                   <h2 className={cn("mb-3 flex items-center justify-between text-sm font-semibold")}>{status}<Badge>{col.length}</Badge></h2>
                   <div className="space-y-2">
                     {col.length === 0 && <p className="py-4 text-center text-xs text-muted-foreground">Empty</p>}

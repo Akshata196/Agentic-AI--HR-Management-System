@@ -2,6 +2,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, Circle, Loader2, XCircle } from "lucide-react";
 import { useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -56,7 +57,8 @@ export default function Workflows() {
   const qc = useQueryClient();
   const employees = useEmployees();
   const [selected, setSelected] = useState<number | null>(null);
-  const [onboardOpen, setOnboardOpen] = useState(false);
+  const [params] = useSearchParams();
+  const [onboardOpen, setOnboardOpen] = useState(params.get("new") === "1" && isHR(user));
   const [offId, setOffId] = useState("");
   const query = useQuery({ queryKey: ["workflows"], queryFn: () => api<WorkflowRun[]>("/api/workflows"), refetchInterval: 15_000 });
   const form = useForm<OnboardForm>({ resolver: zodResolver(onboardSchema), defaultValues: { name: "", email: "", title: "", department: "" } });
@@ -75,7 +77,7 @@ export default function Workflows() {
 
   return (
     <>
-      <PageHeader title="Workflows" description="Onboarding and offboarding run as fixed step-by-step processes with retries and rollback." actions={isHR(user) && <Button onClick={() => setOnboardOpen(true)}>Start onboarding</Button>} />
+      <PageHeader title="Workflows" description="Onboarding and offboarding run as fixed step-by-step processes with retries and rollback." actions={isHR(user) ? <Button onClick={() => setOnboardOpen(true)}>Start onboarding</Button> : <Badge>Only HR can start onboarding or offboarding</Badge>} />
       <div className="grid gap-4 lg:grid-cols-2">
         <Card>
           <CardTitle>Recent runs</CardTitle>

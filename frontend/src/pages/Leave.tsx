@@ -72,7 +72,7 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
         <QueryBoundary query={balance}>
           {(b) => <ul className="space-y-2">{Object.entries(b.balances).map(([k, v]) => <li key={k} className={cn("flex justify-between rounded-md px-2 py-1 text-sm capitalize", k === type && "bg-primary/10")}><span>{k}</span><span className="font-semibold">{v} days</span></li>)}</ul>}
         </QueryBoundary>
-        <p className="mt-4 text-xs text-muted-foreground">A manager or HR approves every request. Nobody, including the AI, can approve their own.</p>
+        <p className="mt-4 text-xs text-muted-foreground">Your request goes to your manager (or HR) to approve. It stays “pending” until they decide, and nobody, including the AI, can approve their own request. If you are HR or a manager, ask someone else to decide yours.</p>
       </Card>
     </div>
   );
