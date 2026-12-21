@@ -68,6 +68,8 @@ class Action(StrEnum):
     WORKFLOW_READ = "workflow.read"
     REPORT_READ = "report.read"
     JOB_RUN = "job.run"
+    # Phase 4
+    POLICY_READ = "policy.read"
 
 
 HR, MGR, EMP = Role.HR_ADMIN, Role.MANAGER, Role.EMPLOYEE
@@ -101,6 +103,7 @@ ANY_ROLE = frozenset({
     Action.EMPLOYEE_READ,
     Action.DEPARTMENT_READ,
     Action.HOLIDAY_READ,
+    Action.POLICY_READ,
     Action.MEETING_FIND_SLOTS,
     Action.NOTIFICATION_READ,  # always limited to the caller's own notifications by the service
 })

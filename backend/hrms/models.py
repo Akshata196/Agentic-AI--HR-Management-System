@@ -391,6 +391,17 @@ class TicketStatusHistory(Base):
     changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 
+class UserAccount(Base):
+    """Login credentials of an employee (only a salted hash is stored, never the password)."""
+
+    __tablename__ = "user_accounts"
+
+    emp_id: Mapped[str] = mapped_column(ForeignKey("employees.emp_id", ondelete="CASCADE"), primary_key=True)
+    password_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    last_login_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class WorkflowRun(Base):
     """One execution of a deterministic workflow (onboarding / offboarding)."""
 

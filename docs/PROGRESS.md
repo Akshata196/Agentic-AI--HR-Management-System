@@ -152,3 +152,42 @@ uv run ruff check .
   `WORK_DAY_END_HOUR`, `SCHEDULER_ENABLED` (keep `false` until Phase 4 starts it in the API).
 - Existing employees keep their casual balance, get a sick balance of 10 and earned balance 0 (it accrues monthly).
   Old tickets have no SLA due time.
+
+
+## Phase 4 – REST API and authentication (2026-12-21)
+**What changed**
+- **API** (`backend/api/`): FastAPI app (`api.main:app`) with routers auth, employees (+ departments, holidays), leave,
+  meetings, tickets, workflows, notifications, reports, audit, outbox, policies. Routers are thin: they call the same
+  services in `hrms/` as the MCP server. Errors are JSON `{"detail": ...}` (401 / 403 / 404 / 409 / 422 / 429; unexpected
+  errors give a generic 500 without internals). `/health`, OpenAPI docs at `/docs`.
+- **Auth** (`hrms/auth_service.py`): scrypt-hashed passwords in the new `user_accounts` table (Alembic `0004`), HS256 JWT.
+  The token only carries the employee ID; role and active status are re-read from the DB on every request, so
+  deactivated or demoted users lose access immediately. Login works with employee ID or e-mail, gives one generic
+  error, equalises timing for unknown users, and audits every attempt (`auth.login`, success/denied).
+- **Identity:** the `current_user` dependency sets the caller for the guard layer from the verified token. Bodies have no
+  caller/approver fields (leave is always submitted for the logged-in user; decisions are recorded under them).
+- **Permissions:** enforced by the guard layer in the services (so denied attempts are audited). A test checks that every
+  route except `/health` and login returns 401 without a token.
+- **Other:** CORS (only `CORS_ORIGINS`), slowapi rate limits (`RATE_LIMIT_DEFAULT`, stricter `RATE_LIMIT_LOGIN`),
+  `Idempotency-Key` header on create calls, scheduler started in the API when `SCHEDULER_ENABLED=true`,
+  `hrms/policy_manager.py` (read-only policy documents from `POLICIES_DIR`; documents arrive in Phase 7).
+- Seed creates the 3 demo logins (E001 HR, E003 manager, E004 employee) only for passwords set in the environment.
+- New dependencies: fastapi, uvicorn, pyjwt, slowapi.
+
+**Results:** `uv run pytest -q` -> 195 passed; `uv run ruff check .` -> all checks passed. New tests: `tests/test_phase4_api.py`.
+
+**How to run (PowerShell, from `backend/`)**
+```powershell
+uv sync
+uv run alembic upgrade head
+uv run python -m hrms.seed
+uv run uvicorn api.main:app --reload --port 8000   # docs: http://localhost:8000/docs
+uv run pytest -q
+```
+
+**Manual steps for you**
+- Add to your `.env` (I did not touch it): `JWT_SECRET` (32+ random chars; generate command is in `.env.example`) and
+  `DEMO_PASSWORD_HR`, `DEMO_PASSWORD_MANAGER`, `DEMO_PASSWORD_EMPLOYEE` (min 8 chars). Optional: `CORS_ORIGINS`,
+  `JWT_EXPIRE_MINUTES`, `RATE_LIMIT_*`. Without `JWT_SECRET` a random one is used and logins reset on every restart.
+- Run `uv sync`, `uv run alembic upgrade head`, then `uv run python -m hrms.seed` to create the logins.
+- Employees you add later have no login yet (no account-creation endpoint; planned only if needed).

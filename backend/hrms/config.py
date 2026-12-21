@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -64,6 +64,29 @@ class Settings(BaseSettings):
     # The employee the MCP stdio server acts as (e.g. E001). Roles come from the employees table.
     # Without it every MCP tool refuses to run. The web app uses the JWT user instead (Phase 4).
     mcp_acting_user: str | None = None
+
+    # --- REST API / authentication (Phase 4) ---------------------------------
+    # Secret used to sign JWTs (at least 32 characters). If unset, a random one is generated at start-up
+    # and every restart logs everybody out. Always set it in .env for anything but quick experiments.
+    jwt_secret: SecretStr | None = None
+    jwt_expire_minutes: int = Field(default=60, ge=1, le=1440)
+    # Comma-separated list of browser origins allowed to call the API (the Vite dev server by default).
+    cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    rate_limit_enabled: bool = True
+    rate_limit_default: str = "120/minute"
+    rate_limit_login: str = "10/minute"
+    # Folder with the HR policy documents (Markdown files).
+    policies_dir: Path = BACKEND_DIR / "policies"
+    # Passwords of the three demo accounts, used ONLY by ``python -m hrms.seed``. Without a value the
+    # matching account is not created (so no default password ever exists).
+    demo_password_hr: SecretStr | None = None
+    demo_password_manager: SecretStr | None = None
+    demo_password_employee: SecretStr | None = None
+
+    @property
+    def cors_origin_list(self) -> list[str]:
+        """The CORS origins as a clean list (``*`` is not allowed because the API uses bearer tokens)."""
+        return [o.strip() for o in self.cors_origins.split(",") if o.strip() and o.strip() != "*"]
 
     @property
     def allowed_email_domain(self) -> str:

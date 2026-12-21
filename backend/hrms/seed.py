@@ -65,6 +65,31 @@ def _seed_profiles_and_holidays() -> None:
         db.commit()
 
 
+#: The three demo logins: (employee, settings field that holds the password). Passwords come from
+#: the environment (see ``.env.example``); without one the account is simply not created.
+DEMO_ACCOUNTS = (
+    ("E001", "demo_password_hr"),        # HR Admin
+    ("E003", "demo_password_manager"),   # Manager (David Wilson, has reports)
+    ("E004", "demo_password_employee"),  # Employee (Tony Sharma)
+)
+
+
+def seed_demo_accounts() -> list[str]:
+    """Create the demo logins whose password is configured; returns the employee IDs created/updated."""
+    from hrms.auth_service import set_password
+    from hrms.config import get_settings
+
+    settings = get_settings()
+    done = []
+    for emp_id, field in DEMO_ACCOUNTS:
+        secret = getattr(settings, field)
+        if secret is None or not secret.get_secret_value():
+            continue
+        set_password(emp_id, secret.get_secret_value())
+        done.append(emp_id)
+    return done
+
+
 def seed_services(
     employee_manager,
     leave_manager,
@@ -114,6 +139,7 @@ def _seed(employee_manager, leave_manager, meeting_manager, ticket_manager):
         db.commit()
 
     _seed_profiles_and_holidays()
+    seed_demo_accounts()
 
     # 2. Leave balances and history: seed history only when none exists.
     current_date = date.today()
@@ -266,6 +292,11 @@ def main() -> None:
     print(f"Leave records in database: {result['leave_records']}")
     print(f"Meetings in database: {result['meetings']}")
     print(f"Tickets in database: {result['tickets']}")
+    from hrms.config import get_settings
+
+    missing = [f.upper() for _, f in DEMO_ACCOUNTS if getattr(get_settings(), f) is None]
+    if missing:
+        print(f"No login created for: set {', '.join(missing)} in .env and run the seed again.")
 
 
 if __name__ == "__main__":

@@ -60,14 +60,14 @@ Other modules:
 - [x] Tests for all rules
 
 ## Phase 4 – REST API and authentication
-- [ ] FastAPI app with routers: auth, employees, leave, meetings, tickets, workflows,
+- [x] FastAPI app with routers: auth, employees, leave, meetings, tickets, workflows,
       notifications, reports, audit, outbox, policies
-- [ ] JWT login; 3 demo users (HR Admin, Manager, Employee), passwords only from seed
+- [x] JWT login; 3 demo users (HR Admin, Manager, Employee), passwords only from seed
       config / `.env.example` placeholders
-- [ ] Role-based permissions on every route; wire `current_user` into the guard layer
-- [ ] CORS, rate limiting (slowapi), `/health` endpoint, OpenAPI docs
-- [ ] MCP server keeps working using the same services
-- [ ] API tests (pytest + httpx TestClient)
+- [x] Role-based permissions on every route; wire `current_user` into the guard layer
+- [x] CORS, rate limiting (slowapi), `/health` endpoint, OpenAPI docs
+- [x] MCP server keeps working using the same services
+- [x] API tests (pytest + httpx TestClient)
 
 ## Phase 5 – Professional frontend
 - [ ] `frontend/`: React + Vite + TypeScript + Tailwind + shadcn/ui + React Router +

@@ -618,6 +618,24 @@ uv run python mcp_server.py
 
 The server is designed to communicate with an MCP client; it does not necessarily serve a browser-based webpage.
 
+### 6. Start the REST API (Phase 4)
+
+Add `JWT_SECRET` and the three `DEMO_PASSWORD_*` values to your `.env` (see `.env.example`), then from `backend/`:
+
+```powershell
+uv run alembic upgrade head      # adds the user_accounts table
+uv run python -m hrms.seed       # creates demo data and the 3 demo logins
+uv run uvicorn api.main:app --reload --port 8000
+```
+
+* Interactive docs: http://localhost:8000/docs (log in with `POST /api/auth/login`, then **Authorize**).
+* Demo logins: `E001` HR Admin, `E003` Manager, `E004` Employee (passwords = your `DEMO_PASSWORD_*`).
+* Every route except `/health` and `/api/auth/login` needs `Authorization: Bearer <token>`. Identity and role
+  come from the token (role re-read from the database); request bodies never carry the caller's identity.
+* Permissions are enforced by the shared guard layer, so denied attempts show up in the audit log (`GET /api/audit`).
+* Create calls accept an `Idempotency-Key` header. Login is rate limited (`RATE_LIMIT_LOGIN`); CORS only allows `CORS_ORIGINS`.
+* The MCP server and the API call the same services in `hrms/`.
+
 ---
 
 ## 🖥️ Claude Desktop Integration
