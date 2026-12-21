@@ -355,3 +355,13 @@ def test_real_client_retries_a_busy_service(monkeypatch):
     monkeypatch.setattr(llm_module.httpx, "post", lambda *a, **k: httpx.Response(404))
     with pytest.raises(llm_module.LLMError, match="LLM_MODEL"):
         OpenAICompatClient().chat([{"role": "user", "content": "x"}], [])
+
+
+def test_provider_extras_are_echoed_back_to_the_model(client):
+    sig = {"google": {"thought_signature": "abc"}}
+    parsed = parse_reply({"choices": [{"message": {"content": None, "tool_calls": [
+        {"id": "t1", "type": "function", "extra_content": sig, "function": {"name": "list_departments", "arguments": "{}"}}]}}]})
+    fake = FakeLLM(parsed, say("ok"))
+    chat(client, "E101", "departments?", fake)
+    assistant = fake.calls[1][0][-2]
+    assert assistant["tool_calls"][0]["extra_content"] == sig and assistant["content"] == ""

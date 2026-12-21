@@ -41,6 +41,8 @@ class ToolCall:
     id: str
     name: str
     arguments: dict[str, Any] | None
+    #: Provider extras that must be echoed back unchanged (Gemini 3 ``thought_signature``).
+    extra_content: dict[str, Any] | None = None
 
 
 @dataclass(frozen=True)
@@ -105,7 +107,7 @@ class OpenAICompatClient:
                 "Please try again in a moment, or set a different LLM_MODEL."
             )
         if response.status_code >= 400:
-            logger.warning("LLM returned HTTP %s", response.status_code)
+            logger.warning("LLM returned HTTP %s: %s", response.status_code, response.text[:500])
             raise LLMError(f"The AI service returned an error (HTTP {response.status_code}). Please try again.")
         try:
             return parse_reply(response.json())
@@ -125,7 +127,8 @@ def parse_reply(data: dict) -> LLMReply:
             arguments = parsed if isinstance(parsed, dict) else None
         except json.JSONDecodeError:
             arguments = None
-        calls.append(ToolCall(id=str(raw.get("id") or f"call_{i}"), name=str(fn["name"]), arguments=arguments))
+        calls.append(ToolCall(id=str(raw.get("id") or f"call_{i}"), name=str(fn["name"]), arguments=arguments,
+                              extra_content=raw.get("extra_content")))
     return LLMReply(content=message.get("content"), tool_calls=calls)
 
 

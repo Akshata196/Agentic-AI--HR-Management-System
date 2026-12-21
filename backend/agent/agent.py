@@ -18,7 +18,7 @@ from typing import Any
 from pydantic import ValidationError
 
 from agent.confirm import create_token
-from agent.llm import LLMClient, LLMError, get_llm_client
+from agent.llm import LLMClient, LLMError, ToolCall, get_llm_client
 from agent.tools import Tool, get_tool, tools_for
 from hrms.audit import log_event
 from hrms.config import get_settings
@@ -95,6 +95,17 @@ def _run_read_tool(tool: Tool, args: dict, user: CurrentUser) -> tuple[bool, Any
         return False, "The tool failed unexpectedly."
 
 
+def _assistant_call(c: ToolCall) -> dict:
+    """A tool call as sent back to the model (provider extras such as Gemini's thought signature are kept)."""
+    out: dict[str, Any] = {
+        "id": c.id, "type": "function",
+        "function": {"name": c.name, "arguments": json.dumps(c.arguments if c.arguments is not None else {})},
+    }
+    if c.extra_content:
+        out["extra_content"] = c.extra_content
+    return out
+
+
 def run_agent(
     user: CurrentUser,
     user_name: str,
@@ -129,12 +140,8 @@ def run_agent(
             return
 
         messages.append({
-            "role": "assistant", "content": reply.content or None,
-            "tool_calls": [
-                {"id": c.id, "type": "function",
-                 "function": {"name": c.name, "arguments": json.dumps(c.arguments if c.arguments is not None else {})}}
-                for c in reply.tool_calls
-            ],
+            "role": "assistant", "content": reply.content or "",
+            "tool_calls": [_assistant_call(c) for c in reply.tool_calls],
         })
 
         for call in reply.tool_calls:
