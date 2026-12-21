@@ -412,7 +412,7 @@ atliq-hr-assist/
 │   ├── mcp_server.py         # MCP server entry point
 │   ├── observability.py
 │   └── pyproject.toml
-├── frontend/                 # empty until Phase 5
+├── frontend/                 # React + Vite + TypeScript + Tailwind web app (Phase 5)
 ├── docs/
 ├── Demo/
 ├── .env.example
@@ -635,6 +635,23 @@ uv run uvicorn api.main:app --reload --port 8000
 * Permissions are enforced by the shared guard layer, so denied attempts show up in the audit log (`GET /api/audit`).
 * Create calls accept an `Idempotency-Key` header. Login is rate limited (`RATE_LIMIT_LOGIN`); CORS only allows `CORS_ORIGINS`.
 * The MCP server and the API call the same services in `hrms/`.
+
+### 7. Start the web app (Phase 5)
+
+With the API running on port 8000, in a second PowerShell window from `frontend/`:
+
+```powershell
+npm install
+copy .env.example .env.local     # optional: set VITE_DEMO_PASSWORD_* so the demo buttons log in with one click
+npm run dev                      # http://localhost:5173
+npm test                         # component tests (vitest)
+npm run build                    # type-check + production build
+```
+
+* Log in with the **HR Admin / Manager / Employee** demo buttons (or type `E001`, `E003`, `E004` and the password).
+* The menu adapts to your role: managers get Approvals, Workflows and Reports; HR also gets the Audit log and Email outbox.
+* Leave approvals are human decisions: only a logged-in manager/HR can click Approve / Reject.
+* `VITE_API_URL` (default `http://localhost:8000`) points the app at the API; the origin of the web app must be listed in the backend `CORS_ORIGINS`.
 
 ---
 

@@ -191,3 +191,42 @@ uv run pytest -q
   `JWT_EXPIRE_MINUTES`, `RATE_LIMIT_*`. Without `JWT_SECRET` a random one is used and logins reset on every restart.
 - Run `uv sync`, `uv run alembic upgrade head`, then `uv run python -m hrms.seed` to create the logins.
 - Employees you add later have no login yet (no account-creation endpoint; planned only if needed).
+
+
+## Phase 5 – Professional frontend (2026-12-21)
+**What changed**
+- New `frontend/` app: React 19 + Vite + TypeScript + Tailwind v4, React Router, TanStack Query, Recharts, react-hook-form + zod.
+  UI components are shadcn-style (written by hand with class-variance-authority + tailwind-merge; the interactive shadcn CLI
+  was not used). Dark/light mode, responsive sidebar, notification bell (polls every 30 s), "Demo – data resets" banner.
+- Pages: Login (one-click HR/Manager/Employee demo buttons), Dashboard (KPI cards + 4 charts for managers/HR; balance,
+  tickets, meetings for everyone), Employees (search, department filter, sortable table, org chart), Employee profile,
+  Leave (apply form with balance + policy hints + coverage warnings, my requests with cancel, team calendar,
+  Approvals inbox with a confirm dialog), Meetings (agenda + free-slot finder + schedule), Tickets (kanban with priority
+  and SLA badges; HR can move cards), Workflows (run list, step timeline, start onboarding/offboarding), Reports, Audit log,
+  Email outbox (body shown as plain text, never as HTML).
+- All pages have loading skeletons, empty states, error states with retry, and toasts. Forms are validated with zod.
+- Security: the app never sends caller/approver IDs; the token is sent as a bearer header, a 401 logs you out; menu items
+  are hidden by role but the API remains the real enforcement.
+- No backend code changed. Create calls send an `Idempotency-Key`.
+
+**Results:** `npm test` -> 18 passed (vitest); `npm run build` -> OK (type-check + build);
+backend `uv run pytest -q` -> 195 passed; `uv run ruff check .` -> all checks passed.
+Note: vitest has its own `vitest.config.ts` because the Tailwind Vite plugin breaks vitest when shared.
+
+**How to run (PowerShell)**
+```powershell
+# terminal 1, from backend/
+uv run uvicorn api.main:app --reload --port 8000
+# terminal 2, from frontend/
+npm install
+copy .env.example .env.local
+npm run dev        # http://localhost:5173
+npm test
+npm run build
+```
+
+**Manual steps for you**
+- Make sure Phase 4 setup is done (`JWT_SECRET`, `DEMO_PASSWORD_*` in backend `.env`, `alembic upgrade head`, seed).
+- Optional: put the same demo passwords in `frontend/.env.local` as `VITE_DEMO_PASSWORD_HR/MANAGER/EMPLOYEE` for true
+  one-click login. These are public build-time values, so use demo-only passwords. Without them the buttons fill in the ID.
+- I could not click through the UI against your seeded database (needs your `.env`), so please do a quick visual check of each page.

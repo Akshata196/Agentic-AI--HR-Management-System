@@ -70,21 +70,21 @@ Other modules:
 - [x] API tests (pytest + httpx TestClient)
 
 ## Phase 5 – Professional frontend
-- [ ] `frontend/`: React + Vite + TypeScript + Tailwind + shadcn/ui + React Router +
+- [x] `frontend/`: React + Vite + TypeScript + Tailwind + shadcn/ui + React Router +
       TanStack Query + Recharts
-- [ ] Login page with one-click demo role buttons
-- [ ] App shell: sidebar, top bar, notifications bell, dark/light mode, responsive
-- [ ] Dashboard: KPI cards + charts (headcount, leave trend, open tickets, SLA)
-- [ ] Employees: searchable/sortable table, profile page, org chart
-- [ ] Leave: apply form (with balance + policy hints), my requests, team calendar,
+- [x] Login page with one-click demo role buttons
+- [x] App shell: sidebar, top bar, notifications bell, dark/light mode, responsive
+- [x] Dashboard: KPI cards + charts (headcount, leave trend, open tickets, SLA)
+- [x] Employees: searchable/sortable table, profile page, org chart
+- [x] Leave: apply form (with balance + policy hints), my requests, team calendar,
       Approvals inbox for managers (Approve / Reject = human-in-the-loop)
-- [ ] Meetings: calendar view + free-slot finder
-- [ ] Tickets: kanban board with priority and SLA badges
-- [ ] Workflows: onboarding/offboarding progress view
-- [ ] Audit log and Email outbox pages; Reports page
-- [ ] Loading, empty and error states; toasts; form validation (zod)
-- [ ] "Demo – data resets" banner
-- [ ] Frontend builds without errors; basic component tests (vitest)
+- [x] Meetings: calendar view + free-slot finder
+- [x] Tickets: kanban board with priority and SLA badges
+- [x] Workflows: onboarding/offboarding progress view
+- [x] Audit log and Email outbox pages; Reports page
+- [x] Loading, empty and error states; toasts; form validation (zod)
+- [x] "Demo – data resets" banner
+- [x] Frontend builds without errors; basic component tests (vitest)
 
 ## Phase 6 – HR Assistant agent (main agent)
 - [ ] LLM client using OpenAI-compatible API (works with Gemini and Groq) configured by

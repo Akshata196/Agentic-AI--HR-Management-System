@@ -1,0 +1,30 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-background: oklch(0.985 0.002 250);
+  --color-foreground: oklch(0.2 0.02 265);
+  --color-card: oklch(1 0 0);
+  --color-muted: oklch(0.96 0.005 250);
+  --color-muted-foreground: oklch(0.5 0.02 255);
+  --color-border: oklch(0.92 0.006 250);
+  --color-primary: oklch(0.51 0.23 277);
+  --color-primary-foreground: oklch(0.99 0 0);
+  --color-danger: oklch(0.58 0.22 27);
+  --color-success: oklch(0.62 0.16 150);
+  --color-warning: oklch(0.75 0.15 75);
+}
+
+.dark {
+  --color-background: oklch(0.17 0.015 265);
+  --color-foreground: oklch(0.96 0.005 250);
+  --color-card: oklch(0.21 0.017 265);
+  --color-muted: oklch(0.26 0.018 265);
+  --color-muted-foreground: oklch(0.72 0.02 255);
+  --color-border: oklch(0.31 0.02 265);
+  --color-primary: oklch(0.68 0.17 277);
+  --color-primary-foreground: oklch(0.15 0.02 265);
+}
+
+body { @apply bg-background text-foreground antialiased; font-family: ui-sans-serif, system-ui, "Segoe UI", sans-serif; }
+* { @apply border-border; }
