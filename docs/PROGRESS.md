@@ -104,3 +104,51 @@ uv run python mcp_server.py
 - Heads-up for Phase 6: the MCP `decide_leave_request` tool still exists (acting as `MCP_ACTING_USER`). The
   roadmap's rule "the AI can never approve" will be enforced by leaving it out of the agent's tool list.
 
+
+## Phase 3 – Business logic upgrades (2026-12-21)
+**What changed**
+- **Leave engine** (`hrms/leave_manager.py`, `hrms/leave_policy.py`): casual / sick / earned types with yearly quotas
+  (`leave_balances` keeps `balance` = casual and gains `sick_balance`, `earned_balance`; balances are floats for half
+  days). Monthly accrual for earned leave, carry-forward caps and year-end reset are recorded in `leave_ledger`, so the
+  jobs are safe to run twice. Weekends and the new `holidays` table are not leave days; half-day requests count 0.5.
+  Team-coverage warnings (> 30% of a department/team off) are returned on submit and shown on pending requests.
+  `cancel_leave_request` withdraws pending requests or cancels approved leave that has not started and restores the
+  balance. `escalate_stale_requests` escalates requests older than 48h to HR. `delegate_approvals` lets a manager hand
+  approvals to another manager/HR for a date range (guard honours it; the decision is still recorded under the delegate).
+- **Workflows** (`hrms/workflow_manager.py`): onboarding (employee -> welcome e-mail -> manager e-mail -> tickets ->
+  intro meeting -> welcome notification) and offboarding (validate -> asset-return tickets -> cancel upcoming leave ->
+  hand over reports -> revoke access -> exit checklist). Runs and steps are persisted (status, attempts, errors,
+  results). Technical errors are retried (2 retries); business errors fail at once; on failure finished steps are
+  compensated in reverse. Steps use idempotency keys, so retries never duplicate.
+- **Other modules:** departments + profile fields (title, department, location, status, timezone) and
+  `update_employee_profile`; tickets with priority, assignee, SLA due time and status history; meetings with durations,
+  overlap detection and `find_free_slots` (working hours per timezone, holidays, leave days); in-app notifications
+  (private to their owner); reports (headcount, leave utilisation, ticket SLA; managers see their team only);
+  APScheduler jobs (`hrms/jobs.py`: accrual, year-end, escalation, reminders) - not started automatically yet.
+- Guard: new actions for all of the above (HR-only writes, manager/HR reports and workflows, own-only notifications).
+- MCP server: `submit_leave_request` takes `leave_type` / `half_day`; new tools for cancel, delegation, free slots,
+  ticket assign/history, notifications, holidays, departments, reports, onboarding/offboarding.
+- Alembic revision `0003` (with data back-fill: sick balance, ticket status history). Seed adds departments, titles,
+  timezones, holidays and ticket priorities. New dependencies: `apscheduler`, `tzdata` (timezone data on Windows).
+- Existing tests that used calendar days now use weekday-proof dates (`tests/workdays.py`).
+
+**Results:** `uv run pytest -q` -> 162 passed; `uv run ruff check .` -> all checks passed. New tests:
+`test_phase3_leave.py`, `test_phase3_modules.py`, `test_phase3_workflows.py`, `test_phase3_migration.py`.
+
+**How to run (PowerShell, from `backend/`)**
+```powershell
+uv sync
+uv run alembic upgrade head
+uv run python -m hrms.seed
+uv run pytest -q
+uv run ruff check .
+```
+
+**Manual steps for you**
+- Run `uv sync` and `uv run alembic upgrade head` in `backend/` on your existing database (adds columns/tables; keeps data).
+  Then `uv run python -m hrms.seed` once to fill departments, holidays and profiles for the demo employees.
+- Optional new keys for `.env` (all have defaults; see `.env.example`): `LEAVE_QUOTA_SICK`, `LEAVE_QUOTA_EARNED`,
+  `LEAVE_CARRY_FORWARD_*`, `TEAM_COVERAGE_THRESHOLD`, `LEAVE_ESCALATION_HOURS`, `WORK_DAY_START_HOUR`,
+  `WORK_DAY_END_HOUR`, `SCHEDULER_ENABLED` (keep `false` until Phase 4 starts it in the API).
+- Existing employees keep their casual balance, get a sick balance of 10 and earned balance 0 (it accrues monthly).
+  Old tickets have no SLA due time.

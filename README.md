@@ -119,13 +119,27 @@ The meeting manager supports a shared meeting record with multiple attendee asso
 
 ### 📝 4. Leave Management
 
-- Retrieve employee leave balances.
-- Submit leave requests with dates and an optional reason.
-- List pending leave requests.
-- Approve or reject requests through an explicit decision workflow.
-- Create leave-history entries for approved leave dates.
-- Deduct leave balance after successful approval.
-- Record submission and decision events in the audit log.
+- Three leave types (casual, sick, earned) with yearly quotas; earned leave accrues monthly, with a
+  carry-forward cap and a year-end reset (all configurable in `.env`).
+- Weekends and the company holiday calendar are not counted; half-day requests count 0.5 day.
+- Team-coverage warning when more than 30% of a team would be off on the same day.
+- Submit, withdraw (pending) or cancel (approved, not started) requests; the balance is restored.
+- Pending requests that nobody decides within 48 hours are escalated to HR.
+- A manager can delegate approvals to a colleague while away.
+- Approve or reject through the explicit, human-only decision workflow.
+- Create leave-history entries for approved leave dates and deduct the right balance.
+- Record submission and decision events in the audit log; in-app notifications for everyone involved.
+
+### 🧩 Phase 3 modules
+
+- **Departments and profiles:** title, department, location, status and timezone per employee.
+- **Tickets:** priority (low/medium/high/urgent) with an SLA due time, assignee, full status history.
+- **Meetings:** overlap detection with durations and a free-slot finder across attendees (working hours,
+  weekends, holidays, leave days and timezones respected).
+- **Workflows:** onboarding and offboarding are deterministic state machines with per-step status, retries
+  and compensation (undo) when a step fails.
+- **Notifications, reports** (headcount, leave utilisation, ticket SLA) and **scheduled jobs** (APScheduler:
+  accrual, year-end reset, escalation, reminders; started by the API when `SCHEDULER_ENABLED=true`).
 
 ### 🎫 5. IT Ticket Management
 
@@ -388,8 +402,10 @@ atliq-hr-assist/
 │   ├── hrms/                 # service layer (business logic)
 │   │   ├── config.py         # pydantic-settings: every env var
 │   │   ├── seed.py           # fictional demo data: python -m hrms.seed
-│   │   ├── audit_manager.py, employee_manager.py, leave_manager.py,
-│   │   ├── meeting_manager.py, ticket_manager.py, models.py, schemas.py, database.py
+│   │   ├── audit_manager.py, employee_manager.py, leave_manager.py, leave_policy.py,
+│   │   ├── meeting_manager.py, ticket_manager.py, directory_manager.py (departments, holidays),
+│   │   ├── notification_manager.py, workflow_manager.py, report_manager.py, jobs.py,
+│   │   ├── guard.py, models.py, schemas.py, database.py
 │   ├── scripts/smtp_check.py # manual SMTP login check (not a test)
 │   ├── tests/
 │   ├── emails.py
@@ -411,7 +427,10 @@ atliq-hr-assist/
 | `backend/hrms/config.py` | Central settings (pydantic-settings) |
 | `backend/hrms/seed.py` | Fictional demo-data seeding |
 | `backend/hrms/employee_manager.py` | Employee operations and balance initialization |
-| `backend/hrms/leave_manager.py` | Leave submission, approval, rejection, and history |
+| `backend/hrms/leave_manager.py` | Leave requests, decisions, cancel, accrual, escalation, delegation |
+| `backend/hrms/leave_policy.py` | Leave types, quotas, carry-forward, working-day rules |
+| `backend/hrms/workflow_manager.py` | Onboarding / offboarding state machines |
+| `backend/hrms/jobs.py` | APScheduler jobs |
 | `backend/hrms/meeting_manager.py` | Meeting scheduling and attendee management |
 | `backend/hrms/ticket_manager.py` | Ticket business logic |
 | `backend/hrms/audit_manager.py` | Audit-log retrieval |

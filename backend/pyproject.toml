@@ -11,6 +11,8 @@ dependencies = [
     "pytest>=8.0.0",
     "pydantic-settings>=2.2",
     "alembic>=1.13",
+    "apscheduler>=3.11.4",
+    "tzdata>=2026.6",
 ]
 
 [dependency-groups]

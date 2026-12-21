@@ -39,25 +39,25 @@ Each phase ends with: tests passing, ROADMAP ticked, PROGRESS.md updated, one gi
 
 ## Phase 3 – Business logic upgrades
 Leave engine:
-- [ ] Leave types: casual, sick, earned, each with yearly quota
-- [ ] Monthly accrual, carry-forward cap, year-end reset
-- [ ] Holiday calendar; weekends excluded; half-day leave
-- [ ] Team coverage warning (e.g. > 30% of a team off the same day)
-- [ ] Cancel / withdraw request with balance restore
-- [ ] Escalation to HR if a manager does not act within 48h
-- [ ] Approval delegation when the manager is on leave
+- [x] Leave types: casual, sick, earned, each with yearly quota
+- [x] Monthly accrual, carry-forward cap, year-end reset
+- [x] Holiday calendar; weekends excluded; half-day leave
+- [x] Team coverage warning (e.g. > 30% of a team off the same day)
+- [x] Cancel / withdraw request with balance restore
+- [x] Escalation to HR if a manager does not act within 48h
+- [x] Approval delegation when the manager is on leave
 Workflows:
-- [ ] Onboarding as a state machine (add employee → welcome email → manager email →
+- [x] Onboarding as a state machine (add employee → welcome email → manager email →
       tickets → intro meeting) with step status, retries and compensation on failure
-- [ ] Offboarding workflow (asset return tickets, access revocation, exit checklist)
+- [x] Offboarding workflow (asset return tickets, access revocation, exit checklist)
 Other modules:
-- [ ] Departments; employee profile fields (title, department, location, status)
-- [ ] Tickets: priority, assignee, SLA due time, status history
-- [ ] Meetings: free-slot finder across attendees, working hours, timezone
-- [ ] Notifications table (in-app notifications)
-- [ ] Scheduled jobs with APScheduler: accrual, escalations, reminders
-- [ ] Reports service: headcount by department, leave utilisation, ticket SLA
-- [ ] Tests for all rules
+- [x] Departments; employee profile fields (title, department, location, status)
+- [x] Tickets: priority, assignee, SLA due time, status history
+- [x] Meetings: free-slot finder across attendees, working hours, timezone
+- [x] Notifications table (in-app notifications)
+- [x] Scheduled jobs with APScheduler: accrual, escalations, reminders
+- [x] Reports service: headcount by department, leave utilisation, ticket SLA
+- [x] Tests for all rules
 
 ## Phase 4 – REST API and authentication
 - [ ] FastAPI app with routers: auth, employees, leave, meetings, tickets, workflows,

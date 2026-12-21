@@ -16,6 +16,7 @@ Usage in a service method::
 """
 from collections.abc import Iterator
 from contextlib import contextmanager
+from datetime import date
 from enum import StrEnum
 from typing import Any
 
@@ -25,7 +26,7 @@ from sqlalchemy.orm import Session
 from hrms.audit import add_audit, log_event
 from hrms.context import CurrentUser, Role, get_current_user
 from hrms.errors import AuthenticationError, AuthorizationError
-from hrms.models import Employee, LeaveRequest
+from hrms.models import Delegation, Employee, LeaveRequest
 
 
 class Action(StrEnum):
@@ -48,6 +49,25 @@ class Action(StrEnum):
     EMAIL_SEND = "email.send"
     EMAIL_READ_OUTBOX = "email.read_outbox"
     AUDIT_READ = "audit.read"
+    # Phase 3
+    EMPLOYEE_UPDATE = "employee.update"
+    DEPARTMENT_MANAGE = "department.manage"
+    DEPARTMENT_READ = "department.read"
+    HOLIDAY_MANAGE = "holiday.manage"
+    HOLIDAY_READ = "holiday.read"
+    LEAVE_CANCEL = "leave.cancel"
+    LEAVE_ACCRUE = "leave.accrue"
+    LEAVE_ESCALATE = "leave.escalate"
+    LEAVE_DELEGATE = "leave.delegate"
+    LEAVE_DELEGATION_READ = "leave.delegation_read"
+    TICKET_ASSIGN = "ticket.assign"
+    MEETING_FIND_SLOTS = "meeting.find_slots"
+    NOTIFICATION_READ = "notification.read"
+    NOTIFICATION_CREATE = "notification.create"
+    WORKFLOW_START = "workflow.start"
+    WORKFLOW_READ = "workflow.read"
+    REPORT_READ = "report.read"
+    JOB_RUN = "job.run"
 
 
 HR, MGR, EMP = Role.HR_ADMIN, Role.MANAGER, Role.EMPLOYEE
@@ -62,9 +82,28 @@ ROLE_ONLY: dict[Action, frozenset[Role]] = {
     Action.EMAIL_SEND: frozenset({HR, MGR}),
     Action.EMAIL_READ_OUTBOX: frozenset({HR}),
     Action.AUDIT_READ: frozenset({HR}),
+    Action.EMPLOYEE_UPDATE: frozenset({HR}),
+    Action.DEPARTMENT_MANAGE: frozenset({HR}),
+    Action.HOLIDAY_MANAGE: frozenset({HR}),
+    Action.LEAVE_ACCRUE: frozenset({HR}),
+    Action.LEAVE_ESCALATE: frozenset({HR}),
+    Action.LEAVE_DELEGATE: frozenset({HR, MGR}),
+    Action.LEAVE_DELEGATION_READ: frozenset({HR, MGR}),
+    Action.TICKET_ASSIGN: frozenset({HR}),
+    Action.NOTIFICATION_CREATE: frozenset({HR}),
+    Action.WORKFLOW_START: frozenset({HR}),
+    Action.WORKFLOW_READ: frozenset({HR, MGR}),
+    Action.REPORT_READ: frozenset({HR, MGR}),
+    Action.JOB_RUN: frozenset({HR}),
 }
 #: Any logged-in user.
-ANY_ROLE = frozenset({Action.EMPLOYEE_READ})
+ANY_ROLE = frozenset({
+    Action.EMPLOYEE_READ,
+    Action.DEPARTMENT_READ,
+    Action.HOLIDAY_READ,
+    Action.MEETING_FIND_SLOTS,
+    Action.NOTIFICATION_READ,  # always limited to the caller's own notifications by the service
+})
 #: Only for yourself - not even HR may do these on someone's behalf.
 SELF_ONLY = frozenset({Action.LEAVE_SUBMIT})
 #: Yourself; a manager for direct reports; HR for everyone.
@@ -75,6 +114,7 @@ SELF_OR_SCOPE = frozenset({
     Action.MEETING_SCHEDULE,
     Action.MEETING_CANCEL,
     Action.MEETING_READ,
+    Action.LEAVE_CANCEL,  # target = the owner of the request
 })
 
 
@@ -86,6 +126,19 @@ def is_direct_report(db: Session, manager_id: str, emp_id: str) -> bool:
     return found is not None
 
 
+def delegating_manager_ids(db: Session, delegate_id: str, today: date | None = None) -> set[str]:
+    """Managers who have handed their leave approvals to ``delegate_id`` for today."""
+    day = today or date.today()
+    return set(db.scalars(
+        select(Delegation.manager_id).where(
+            Delegation.delegate_id == delegate_id,
+            Delegation.revoked_at.is_(None),
+            Delegation.start_date <= day,
+            Delegation.end_date >= day,
+        )
+    ).all())
+
+
 def visible_employee_ids(db: Session, actor: CurrentUser) -> set[str] | None:
     """Employee IDs whose data ``actor`` may see; ``None`` means everyone (HR)."""
     if actor.is_hr:
@@ -94,6 +147,14 @@ def visible_employee_ids(db: Session, actor: CurrentUser) -> set[str] | None:
     if actor.role is Role.MANAGER:
         ids.update(db.scalars(select(Employee.emp_id).where(Employee.manager_id == actor.emp_id)).all())
     return ids
+
+
+def decidable_employee_ids(db: Session, actor: CurrentUser) -> set[str] | None:
+    """Employees whose leave ``actor`` may decide: own reports plus reports of managers who delegated."""
+    if actor.is_hr:
+        return None
+    managers = {actor.emp_id, *delegating_manager_ids(db, actor.emp_id)}
+    return set(db.scalars(select(Employee.emp_id).where(Employee.manager_id.in_(managers))).all())
 
 
 def evaluate(action: Action, actor: CurrentUser, db: Session | None, target_emp_id: str | None) -> None:
@@ -140,8 +201,12 @@ def _evaluate_leave_decision(actor: CurrentUser, db: Session | None, request_id:
         raise AuthorizationError("You cannot decide your own leave request.")
     if actor.is_hr:
         return
-    if not is_direct_report(db, actor.emp_id, request.emp_id):
-        raise AuthorizationError("You can only decide leave for your direct reports.")
+    if is_direct_report(db, actor.emp_id, request.emp_id):
+        return
+    owner = db.get(Employee, request.emp_id)
+    if owner is not None and owner.manager_id in delegating_manager_ids(db, actor.emp_id):
+        return  # the manager is away and delegated approvals to the actor
+    raise AuthorizationError("You can only decide leave for your direct reports.")
 
 
 class Guard:

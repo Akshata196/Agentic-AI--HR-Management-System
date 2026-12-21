@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     Date,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -19,6 +20,18 @@ from hrms.database import Base
 def utc_now() -> datetime:
     """Return the current timezone-aware UTC datetime."""
     return datetime.now(UTC)
+
+
+class Department(Base):
+    """An organisational department (Engineering, HR, ...)."""
+
+    __tablename__ = "departments"
+
+    dept_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    # Plain column (no FK) to avoid a circular dependency with employees.department_id.
+    head_id: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
 
 
 class Employee(Base):
@@ -38,7 +51,16 @@ class Employee(Base):
     role: Mapped[str] = mapped_column(
         String(20), nullable=False, default="employee", server_default="employee"
     )
+    # Profile fields (Phase 3)
+    title: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    department_id: Mapped[int | None] = mapped_column(ForeignKey("departments.dept_id"), nullable=True, index=True)
+    location: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    # active | inactive (left the company / access revoked) | onboarding
+    status: Mapped[str] = mapped_column(String(15), nullable=False, default="active", server_default="active")
+    # IANA timezone name, used by the meeting free-slot finder.
+    timezone: Mapped[str] = mapped_column(String(50), nullable=False, default="UTC", server_default="UTC")
 
+    department: Mapped["Department | None"] = relationship(lazy="joined")
     manager: Mapped["Employee | None"] = relationship(
         "Employee",
         remote_side="Employee.emp_id",
@@ -64,6 +86,7 @@ class Employee(Base):
     tickets: Mapped[list["Ticket"]] = relationship(
         back_populates="employee",
         cascade="all, delete-orphan",
+        foreign_keys="Ticket.emp_id",
     )
 
 
@@ -74,7 +97,10 @@ class LeaveBalance(Base):
         ForeignKey("employees.emp_id", ondelete="CASCADE"),
         primary_key=True,
     )
-    balance: Mapped[int] = mapped_column(Integer, nullable=False, default=20)
+    # ``balance`` is the CASUAL balance (column name kept from Phase 1); half days make it fractional.
+    balance: Mapped[float] = mapped_column(Float, nullable=False, default=20)
+    sick_balance: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
+    earned_balance: Mapped[float] = mapped_column(Float, nullable=False, default=0, server_default="0")
 
     employee: Mapped["Employee"] = relationship(back_populates="leave_balance")
 
@@ -117,6 +143,7 @@ class Meeting(Base):
         DateTime, nullable=False, index=True
     )
     topic: Mapped[str] = mapped_column(String(250), nullable=False)
+    duration_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=30, server_default="30")
 
     attendees: Mapped[list["MeetingAttendee"]] = relationship(
         back_populates="meeting",
@@ -162,6 +189,11 @@ class Ticket(Base):
     status: Mapped[str] = mapped_column(
         String(30), nullable=False, default="Open"
     )
+    # low | medium | high | urgent; the SLA due time follows from the priority.
+    priority: Mapped[str] = mapped_column(String(10), nullable=False, default="medium", server_default="medium")
+    assignee_id: Mapped[str | None] = mapped_column(ForeignKey("employees.emp_id"), nullable=True, index=True)
+    due_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         nullable=False,
@@ -174,7 +206,7 @@ class Ticket(Base):
         onupdate=utc_now,
     )
 
-    employee: Mapped["Employee"] = relationship(back_populates="tickets")
+    employee: Mapped["Employee"] = relationship(back_populates="tickets", foreign_keys=[emp_id])
 
 
 class LeaveRequest(Base):
@@ -190,13 +222,18 @@ class LeaveRequest(Base):
     )
     start_date: Mapped[date] = mapped_column(Date, nullable=False)
     end_date: Mapped[date] = mapped_column(Date, nullable=False)
-    days_requested: Mapped[int] = mapped_column(Integer, nullable=False)
+    days_requested: Mapped[float] = mapped_column(Float, nullable=False)
     reason: Mapped[str] = mapped_column(
         String(500), default="", nullable=False
     )
+    # pending | approved | rejected | withdrawn (pending, taken back) | cancelled (approved, taken back)
     status: Mapped[str] = mapped_column(
         String(20), default="pending", nullable=False, index=True
     )
+    leave_type: Mapped[str] = mapped_column(String(10), nullable=False, default="casual", server_default="casual")
+    # None for whole days, else first_half | second_half (single-day requests only)
+    half_day: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    escalated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     approver_id: Mapped[str | None] = mapped_column(
         ForeignKey("employees.emp_id"), nullable=True
     )
@@ -280,3 +317,118 @@ class EmailOutbox(Base):
         DateTime(timezone=True), nullable=False, default=utc_now
     )
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class Holiday(Base):
+    """A company holiday; it is not counted as a leave day."""
+
+    __tablename__ = "holidays"
+
+    holiday_date: Mapped[date] = mapped_column(Date, primary_key=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False)
+
+
+class LeaveLedger(Base):
+    """One row per accrual / year-end rollover, so scheduled jobs can safely run twice."""
+
+    __tablename__ = "leave_ledger"
+    __table_args__ = (
+        UniqueConstraint("emp_id", "leave_type", "kind", "period", name="uq_leave_ledger_entry"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    emp_id: Mapped[str] = mapped_column(ForeignKey("employees.emp_id", ondelete="CASCADE"), nullable=False, index=True)
+    leave_type: Mapped[str] = mapped_column(String(10), nullable=False)
+    kind: Mapped[str] = mapped_column(String(10), nullable=False)  # accrual | rollover
+    period: Mapped[str] = mapped_column(String(7), nullable=False)  # 2026-03 (accrual) or 2026 (rollover)
+    amount: Mapped[float] = mapped_column(Float, nullable=False)  # change applied to the balance
+    note: Mapped[str] = mapped_column(String(200), nullable=False, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class Delegation(Base):
+    """A manager lets a colleague decide their reports' leave for a date range."""
+
+    __tablename__ = "delegations"
+
+    delegation_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    manager_id: Mapped[str] = mapped_column(ForeignKey("employees.emp_id"), nullable=False, index=True)
+    delegate_id: Mapped[str] = mapped_column(ForeignKey("employees.emp_id"), nullable=False, index=True)
+    start_date: Mapped[date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[date] = mapped_column(Date, nullable=False)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class Notification(Base):
+    """An in-app notification for one employee."""
+
+    __tablename__ = "notifications"
+
+    notification_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    emp_id: Mapped[str] = mapped_column(ForeignKey("employees.emp_id", ondelete="CASCADE"), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(30), nullable=False)
+    title: Mapped[str] = mapped_column(String(150), nullable=False)
+    body: Mapped[str] = mapped_column(String(500), nullable=False, default="")
+    link: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    read_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class TicketStatusHistory(Base):
+    """Every status change of a ticket (the first row is its creation)."""
+
+    __tablename__ = "ticket_status_history"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    ticket_id: Mapped[str] = mapped_column(
+        ForeignKey("tickets.ticket_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    from_status: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    to_status: Mapped[str] = mapped_column(String(30), nullable=False)
+    changed_by: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    note: Mapped[str] = mapped_column(String(300), nullable=False, default="")
+    changed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+
+
+class WorkflowRun(Base):
+    """One execution of a deterministic workflow (onboarding / offboarding)."""
+
+    __tablename__ = "workflow_runs"
+
+    run_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    subject_emp_id: Mapped[str] = mapped_column(String(20), nullable=False, index=True)
+    # running | completed | failed (a step failed and the finished steps were compensated)
+    status: Mapped[str] = mapped_column(String(15), nullable=False, default="running")
+    started_by: Mapped[str] = mapped_column(String(20), nullable=False)
+    input_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, default=utc_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    steps: Mapped[list["WorkflowStep"]] = relationship(
+        back_populates="run", cascade="all, delete-orphan", order_by="WorkflowStep.seq"
+    )
+
+
+class WorkflowStep(Base):
+    """One step of a workflow run, with its status, attempts and result."""
+
+    __tablename__ = "workflow_steps"
+
+    step_id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    run_id: Mapped[int] = mapped_column(
+        ForeignKey("workflow_runs.run_id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    seq: Mapped[int] = mapped_column(Integer, nullable=False)
+    name: Mapped[str] = mapped_column(String(50), nullable=False)
+    # pending | running | completed | failed | skipped | compensated | compensation_failed
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    result_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    run: Mapped["WorkflowRun"] = relationship(back_populates="steps")

@@ -8,6 +8,7 @@ import pytest
 from alembic.config import Config
 from pydantic import ValidationError
 from sqlalchemy import create_engine, func, select
+from workdays import workday
 
 from alembic import command
 from emails import EmailAuthError, EmailNotConfiguredError, EmailSender, EmailTransientError
@@ -189,7 +190,7 @@ def test_concurrent_approvals_cannot_overdraw_balance(world, login):
     # E101 and E102 both report to M01. Give each a pending 2-day request on different dates, then
     # shrink the balance of E101 to cover one approval and have the SAME request decided twice at once.
     login("E101")
-    start = date.today() + timedelta(days=20)
+    start = workday(20, 2)
     request = manager.submit_leave_request("E101", start, start + timedelta(days=1))
     set_balance("E101", 2)
 
@@ -274,9 +275,9 @@ def test_concurrent_ticket_creates_get_unique_ids(world, login):
 def test_submit_checks_balance_and_overlap(world, login):
     login("E101")
     manager = LeaveManager()
-    start = date.today() + timedelta(days=10)
+    start = workday(10, 3)
     with pytest.raises(ValueError, match="Insufficient"):
-        manager.submit_leave_request("E101", start, start + timedelta(days=25))
+        manager.submit_leave_request("E101", start, start + timedelta(days=59))
     manager.submit_leave_request("E101", start, start + timedelta(days=1))
     with pytest.raises(ValueError, match="overlaps"):
         manager.submit_leave_request("E101", start + timedelta(days=1), start + timedelta(days=2))

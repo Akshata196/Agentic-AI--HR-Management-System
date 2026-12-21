@@ -20,10 +20,14 @@ from hrms.audit_manager import AuditManager
 from hrms.config import get_settings
 from hrms.context import CurrentUser, Role, set_process_default_user
 from hrms.database import SessionLocal, init_db
+from hrms.directory_manager import DepartmentManager, HolidayManager
 from hrms.email_service import EmailService
 from hrms.errors import AuthenticationError, format_validation_error
 from hrms.models import Employee
+from hrms.notification_manager import NotificationManager
+from hrms.report_manager import ReportManager
 from hrms.seed import seed_services
+from hrms.workflow_manager import WorkflowManager
 from observability import observed
 
 settings = get_settings()
@@ -37,6 +41,11 @@ meeting_manager = MeetingManager()
 leave_manager = LeaveManager()
 ticket_manager = TicketManager()
 audit_manager = AuditManager()
+notification_manager = NotificationManager()
+report_manager = ReportManager()
+department_manager = DepartmentManager()
+holiday_manager = HolidayManager()
+workflow_manager = WorkflowManager()
 
 # Seed sample data only after database initialization.
 seed_services(
@@ -151,13 +160,14 @@ def send_email(
 
 @hr_tool()
 def create_ticket(
-    emp_id: str, item: str, reason: str, idempotency_key: str | None = None
+    emp_id: str, item: str, reason: str, idempotency_key: str | None = None, priority: str = "medium"
 ) -> str:
-    """Create an IT or equipment request for an employee."""
+    """Create an IT or equipment request. priority: low, medium, high or urgent (sets the SLA due time)."""
     ticket_req = TicketCreate(
         emp_id=emp_id,
         item=item,
         reason=reason,
+        priority=priority,
     )
     return ticket_manager.create_ticket(ticket_req, idempotency_key=idempotency_key)
 
@@ -239,15 +249,22 @@ def submit_leave_request(
     end_date: str,
     reason: str = "",
     idempotency_key: str | None = None,
+    leave_type: str = "casual",
+    half_day: str | None = None,
 ) -> dict:
-    """Submit a leave request for yourself. Dates use YYYY-MM-DD."""
+    """Submit a leave request for yourself. Dates use YYYY-MM-DD.
+
+    leave_type: casual, sick or earned. half_day: first_half or second_half (single date only).
+    Weekends and company holidays are not counted. The result may include team-coverage warnings.
+    """
     try:
         start = date.fromisoformat(start_date)
         end = date.fromisoformat(end_date)
     except ValueError:
         raise ValueError("Dates must use the format YYYY-MM-DD, for example 2026-03-15.") from None
     return leave_manager.submit_leave_request(
-        employee_id, start, end, reason, idempotency_key=idempotency_key
+        employee_id, start, end, reason, idempotency_key=idempotency_key,
+        leave_type=leave_type, half_day=half_day,
     )
 
 
@@ -291,6 +308,105 @@ def get_direct_reports(manager_id: str) -> dict:
         "direct_reports": employee_manager.get_direct_reports(manager_id),
     }
 
+
+
+@hr_tool()
+def cancel_leave_request(request_id: int) -> dict:
+    """Withdraw a pending leave request, or cancel approved leave that has not started (balance is restored)."""
+    return leave_manager.cancel_leave_request(request_id)
+
+
+@hr_tool()
+def delegate_leave_approvals(delegate_id: str, start_date: str, end_date: str) -> dict:
+    """Managers: let a colleague (manager/HR) decide your reports' leave while you are away."""
+    return leave_manager.delegate_approvals(delegate_id, date.fromisoformat(start_date), date.fromisoformat(end_date))
+
+
+@hr_tool()
+def find_free_meeting_slots(
+    emp_ids: list[str], from_date: str, to_date: str, duration_minutes: int = 30, max_slots: int = 10
+) -> dict:
+    """Find times when all listed employees are free within their working hours (their own timezones)."""
+    return meeting_manager.find_free_slots(
+        emp_ids, date.fromisoformat(from_date), date.fromisoformat(to_date), duration_minutes, max_slots
+    )
+
+
+@hr_tool()
+def assign_ticket(ticket_id: str, assignee_id: str) -> dict:
+    """Assign a ticket to an employee (HR only)."""
+    return ticket_manager.assign_ticket(ticket_id, assignee_id)
+
+
+@hr_tool()
+def get_ticket_history(ticket_id: str) -> list[dict]:
+    """Status history of a ticket."""
+    return ticket_manager.get_ticket_history(ticket_id)
+
+
+@hr_tool()
+def list_notifications(unread_only: bool = False, limit: int = 50) -> dict:
+    """Your in-app notifications."""
+    return notification_manager.list_notifications(unread_only, limit)
+
+
+@hr_tool()
+def list_holidays(year: int | None = None) -> list[dict]:
+    """Company holidays (not counted as leave days)."""
+    return holiday_manager.list_holidays(year)
+
+
+@hr_tool()
+def list_departments() -> list[dict]:
+    """Departments with headcount."""
+    return department_manager.list_departments()
+
+
+@hr_tool()
+def get_report(name: str, year: int | None = None) -> dict:
+    """Reports for HR/managers: name is headcount, leave_utilisation or ticket_sla."""
+    if name == "headcount":
+        return report_manager.headcount_by_department()
+    if name == "leave_utilisation":
+        return report_manager.leave_utilisation(year)
+    if name == "ticket_sla":
+        return report_manager.ticket_sla()
+    raise ValueError("Report name must be headcount, leave_utilisation or ticket_sla.")
+
+
+@hr_tool()
+def start_onboarding(
+    emp_name: str,
+    manager_id: str | None = None,
+    email: str | None = None,
+    department: str | None = None,
+    title: str | None = None,
+    intro_meeting_at: str | None = None,
+) -> dict:
+    """Start the onboarding workflow (HR only): add employee, e-mails, tickets, intro meeting.
+
+    Returns the run with every step's status; failed runs are rolled back automatically.
+    """
+    emp = EmployeeCreate(emp_id=employee_manager.get_next_emp_id(), name=emp_name, manager_id=manager_id,
+                         email=email, department=department, title=title)
+    return workflow_manager.start_onboarding({
+        "employee": emp.model_dump(),
+        "intro_meeting_at": datetime.fromisoformat(intro_meeting_at) if intro_meeting_at else None,
+    })
+
+
+@hr_tool()
+def start_offboarding(emp_id: str, last_day: str | None = None) -> dict:
+    """Start the offboarding workflow (HR only): asset tickets, leave clean-up, access revocation, checklist."""
+    return workflow_manager.start_offboarding(
+        {"emp_id": emp_id, "last_day": date.fromisoformat(last_day) if last_day else None}
+    )
+
+
+@hr_tool()
+def get_workflow(run_id: int) -> dict:
+    """Progress of an onboarding/offboarding run."""
+    return workflow_manager.get_workflow(run_id)
 
 
 @hr_tool()

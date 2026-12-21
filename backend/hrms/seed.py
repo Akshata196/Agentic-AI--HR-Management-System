@@ -18,13 +18,51 @@ from hrms import (
     database,
 )
 from hrms.context import SYSTEM_USER, Role, acting_as
-from hrms.models import Employee, LeaveBalance, LeaveHistory, LeaveRequest, Meeting, Ticket
+from hrms.models import Department, Employee, Holiday, LeaveBalance, LeaveHistory, LeaveRequest, Meeting, Ticket
 from hrms.schemas import MeetingBase, TicketCreate
 
 SEED = 42
 
 #: Demo roles (fictional people). Everyone else is a plain employee.
 SEED_ROLES = {"E001": Role.HR_ADMIN, "E002": Role.MANAGER, "E003": Role.MANAGER, "E006": Role.MANAGER}
+
+#: Fictional org structure: (department, title, location, timezone) per employee.
+SEED_PROFILES = {
+    "E001": ("Human Resources", "HR Director", "Mumbai", "Asia/Kolkata"),
+    "E002": ("Sales", "Head of Sales", "New York", "America/New_York"),
+    "E003": ("Engineering", "Engineering Manager", "Bengaluru", "Asia/Kolkata"),
+    "E004": ("Engineering", "Software Engineer", "Bengaluru", "Asia/Kolkata"),
+    "E005": ("Engineering", "Software Engineer", "Remote", "UTC"),
+    "E006": ("Sales", "Sales Manager", "New York", "America/New_York"),
+    "E007": ("Sales", "Account Executive", "New York", "America/New_York"),
+    "E008": ("Sales", "Sales Associate", "Remote", "UTC"),
+}
+#: Fictional company holidays (month, day, name), created for this and next year.
+SEED_HOLIDAYS = [(1, 1, "New Year's Day"), (5, 1, "Labour Day"), (9, 9, "Founders' Day"), (12, 25, "Year-End Holiday")]
+
+
+def _seed_profiles_and_holidays() -> None:
+    """Departments, job titles, locations, timezones and holidays (only fills what is missing)."""
+    with database.SessionLocal() as db:
+        for name in dict.fromkeys(p[0] for p in SEED_PROFILES.values()):
+            if db.scalar(select(Department.dept_id).where(Department.name == name)) is None:
+                db.add(Department(name=name))
+        db.flush()
+        by_name = {d.name: d for d in db.scalars(select(Department)).all()}
+        for emp_id, (dept, title, location, tz) in SEED_PROFILES.items():
+            employee = db.get(Employee, emp_id)
+            if employee is not None and employee.department_id is None:
+                employee.department_id = by_name[dept].dept_id
+                employee.title, employee.location, employee.timezone = title, location, tz
+        for name, head in (("Human Resources", "E001"), ("Engineering", "E003"), ("Sales", "E002")):
+            if by_name[name].head_id is None and db.get(Employee, head) is not None:
+                by_name[name].head_id = head
+        year = date.today().year
+        for y in (year, year + 1):
+            for month, day, name in SEED_HOLIDAYS:
+                if db.get(Holiday, date(y, month, day)) is None:
+                    db.add(Holiday(holiday_date=date(y, month, day), name=name))
+        db.commit()
 
 
 def seed_services(
@@ -74,6 +112,8 @@ def _seed(employee_manager, leave_manager, meeting_manager, ticket_manager):
             if employee is not None and employee.role != role.value:
                 employee.role = role.value
         db.commit()
+
+    _seed_profiles_and_holidays()
 
     # 2. Leave balances and history: seed history only when none exists.
     current_date = date.today()
@@ -180,6 +220,7 @@ def _seed(employee_manager, leave_manager, meeting_manager, ticket_manager):
         "Ergonomic needs",
     ]
 
+    priorities = random.Random(SEED + 1)  # separate stream: ticket data above stays unchanged
     if ticket_count == 0:
         for _ in range(rng.randint(8, 15)):
             employee_data = rng.choice(employees_data)
@@ -188,6 +229,7 @@ def _seed(employee_manager, leave_manager, meeting_manager, ticket_manager):
                     emp_id=employee_data["emp_id"],
                     item=rng.choice(ticket_items),
                     reason=rng.choice(ticket_reasons),
+                    priority=priorities.choice(["low", "medium", "medium", "high", "urgent"]),
                 )
             )
 

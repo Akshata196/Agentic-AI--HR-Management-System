@@ -3,6 +3,7 @@ from datetime import date, datetime, timedelta
 
 import pytest
 from sqlalchemy import func, select
+from workdays import workday
 
 from hrms import database
 from hrms.audit_manager import AuditManager
@@ -26,7 +27,7 @@ def audit_rows(**filters):
 
 def pending_request(login, emp_id="E101"):
     login(emp_id)
-    start = date.today() + timedelta(days=10)
+    start = workday(10, 2)
     return LeaveManager().submit_leave_request(emp_id, start, start + timedelta(days=1), "trip")
 
 
@@ -71,7 +72,7 @@ def test_employee_cannot_approve_even_own_request(world, login):
 
 def test_manager_cannot_approve_own_request(world, login):
     login("M01", "manager")
-    start = date.today() + timedelta(days=12)
+    start = workday(12)
     own = LeaveManager().submit_leave_request("M01", start, start)
     with pytest.raises(AuthorizationError, match="own"):
         LeaveManager().decide_leave_request(own["request_id"], "approved")
@@ -79,7 +80,7 @@ def test_manager_cannot_approve_own_request(world, login):
 
 def test_hr_cannot_approve_own_request(world, login):
     login("HR01", "hr_admin")
-    start = date.today() + timedelta(days=12)
+    start = workday(12)
     own = LeaveManager().submit_leave_request("HR01", start, start)
     with pytest.raises(AuthorizationError, match="own"):
         LeaveManager().decide_leave_request(own["request_id"], "approved")

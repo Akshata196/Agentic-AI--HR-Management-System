@@ -5,6 +5,7 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
+from workdays import workday
 
 import hrms.database as database
 from hrms.employee_manager import EmployeeManager
@@ -132,7 +133,7 @@ def test_database_rejects_duplicate_employee_leave_date(world, login):
 # ---------------------------------------------------------------- leave requests
 def submit(login, emp_id="E101", days=2, offset=10, reason="Personal leave"):
     login(emp_id)
-    start = date.today() + timedelta(days=offset)
+    start = workday(offset, days)
     return LeaveManager().submit_leave_request(emp_id, start, start + timedelta(days=days - 1), reason), start
 
 
