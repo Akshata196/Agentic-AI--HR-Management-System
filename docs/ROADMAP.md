@@ -1,0 +1,131 @@
+# Upgrade Roadmap – AtliQ HR Assist (pro-ui branch)
+
+Work through phases in order. Tick `[x]` when an item is done and tested.
+Each phase ends with: tests passing, ROADMAP ticked, PROGRESS.md updated, one git commit.
+
+---
+
+## Phase 0 – Baseline
+- [ ] Run existing tests (`uv run pytest tests -q`) and record the result in PROGRESS.md
+- [ ] Read the whole codebase and write `docs/ARCHITECTURE_BEFORE.md`: modules, tools,
+      data model, and a list of bugs / security issues found
+- [ ] Create `docs/PROGRESS.md`
+
+## Phase 1 – Cleanup and structure
+- [ ] Restructure into `backend/` (Python) and `frontend/` (empty for now).
+      Keep `hrms/` as the service layer package inside backend
+- [ ] Keep the MCP server working (`backend/mcp_server.py`); update README with the new
+      Claude Desktop config path
+- [ ] Move `test_smtp.py` to `backend/scripts/` so pytest never collects it
+- [ ] Remove `employee_manager_old.py` (after confirming nothing imports it)
+- [ ] Replace `initialize_akshata_balance.py` and seed logic with a generic
+      `seed` command creating fictional demo data (no real names/emails)
+- [ ] Replace `migrate_leave_unique_constraint.py` with Alembic migrations
+- [ ] Central config with pydantic-settings (all env vars documented in `.env.example`)
+- [ ] Add ruff config; fix lint issues
+- [ ] All tests pass from `backend/`
+
+## Phase 2 – Bug fixes and security hardening
+- [ ] Fix approver spoofing: decisions use the authenticated user, not a passed-in id
+      (temporary: a `current_user` dependency/context that Phase 4 fills from JWT)
+- [ ] Role-based guard layer for every write action (Employee / Manager / HR Admin)
+- [ ] Audit log records denied and failed attempts, not only successes
+- [ ] Consistent IDs between leave requests and leave history
+- [ ] Idempotency keys for create actions (no duplicate employees/tickets/leaves on retry)
+- [ ] Database transactions for multi-step writes; concurrency test for leave balance
+- [ ] Email: `EMAIL_MODE=outbox|smtp`; outbox table; retry + clear errors for SMTP
+- [ ] Input validation everywhere (pydantic), friendly error messages
+- [ ] Tests for every fix (especially security regression tests)
+
+## Phase 3 – Business logic upgrades
+Leave engine:
+- [ ] Leave types: casual, sick, earned, each with yearly quota
+- [ ] Monthly accrual, carry-forward cap, year-end reset
+- [ ] Holiday calendar; weekends excluded; half-day leave
+- [ ] Team coverage warning (e.g. > 30% of a team off the same day)
+- [ ] Cancel / withdraw request with balance restore
+- [ ] Escalation to HR if a manager does not act within 48h
+- [ ] Approval delegation when the manager is on leave
+Workflows:
+- [ ] Onboarding as a state machine (add employee → welcome email → manager email →
+      tickets → intro meeting) with step status, retries and compensation on failure
+- [ ] Offboarding workflow (asset return tickets, access revocation, exit checklist)
+Other modules:
+- [ ] Departments; employee profile fields (title, department, location, status)
+- [ ] Tickets: priority, assignee, SLA due time, status history
+- [ ] Meetings: free-slot finder across attendees, working hours, timezone
+- [ ] Notifications table (in-app notifications)
+- [ ] Scheduled jobs with APScheduler: accrual, escalations, reminders
+- [ ] Reports service: headcount by department, leave utilisation, ticket SLA
+- [ ] Tests for all rules
+
+## Phase 4 – REST API and authentication
+- [ ] FastAPI app with routers: auth, employees, leave, meetings, tickets, workflows,
+      notifications, reports, audit, outbox, policies
+- [ ] JWT login; 3 demo users (HR Admin, Manager, Employee), passwords only from seed
+      config / `.env.example` placeholders
+- [ ] Role-based permissions on every route; wire `current_user` into the guard layer
+- [ ] CORS, rate limiting (slowapi), `/health` endpoint, OpenAPI docs
+- [ ] MCP server keeps working using the same services
+- [ ] API tests (pytest + httpx TestClient)
+
+## Phase 5 – Professional frontend
+- [ ] `frontend/`: React + Vite + TypeScript + Tailwind + shadcn/ui + React Router +
+      TanStack Query + Recharts
+- [ ] Login page with one-click demo role buttons
+- [ ] App shell: sidebar, top bar, notifications bell, dark/light mode, responsive
+- [ ] Dashboard: KPI cards + charts (headcount, leave trend, open tickets, SLA)
+- [ ] Employees: searchable/sortable table, profile page, org chart
+- [ ] Leave: apply form (with balance + policy hints), my requests, team calendar,
+      Approvals inbox for managers (Approve / Reject = human-in-the-loop)
+- [ ] Meetings: calendar view + free-slot finder
+- [ ] Tickets: kanban board with priority and SLA badges
+- [ ] Workflows: onboarding/offboarding progress view
+- [ ] Audit log and Email outbox pages; Reports page
+- [ ] Loading, empty and error states; toasts; form validation (zod)
+- [ ] "Demo – data resets" banner
+- [ ] Frontend builds without errors; basic component tests (vitest)
+
+## Phase 6 – HR Assistant agent (main agent)
+- [ ] LLM client using OpenAI-compatible API (works with Gemini and Groq) configured by
+      `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`
+- [ ] `/api/chat` with streaming; tools = existing services, filtered by user role
+- [ ] Guard layer before every write; confirmation step for write actions
+- [ ] Max 6 tool steps per request; graceful message on 429 / free quota exhausted
+- [ ] Chat panel in UI with tool-call timeline and confirm buttons
+- [ ] Prompt-injection safety: tool results and documents treated as data
+- [ ] Tests with a fake LLM (no network in tests)
+
+## Phase 7 – Policy agent (read-only RAG)
+- [ ] 6 fictional AtliQ policy docs in `backend/policies/` (Leave, WFH, Code of Conduct,
+      IT Assets, Travel, Onboarding)
+- [ ] Ingestion: chunk by section, embed with fastembed (bge-small); Chroma locally,
+      pgvector when DATABASE_URL is Postgres
+- [ ] Policy agent with only `search_policy`; answers with citations or
+      "Not covered in policy"
+- [ ] Exposed to the main agent as tool `ask_policy(question)`
+- [ ] Source chips in chat UI; admin page to upload and re-index policies
+- [ ] Tests: policy agent has no write tools
+
+## Phase 8 – Evaluation
+- [ ] Extend `evaluation/`: dataset of prompts with expected tools/outcomes
+- [ ] Metrics: tool-call accuracy, unauthorized-action block rate, policy retrieval hit
+      rate, citation rate, out-of-scope refusal rate
+- [ ] Script to run evals with a real free-tier key (manual) and with a fake LLM (CI)
+- [ ] Results written to `evaluation/results/` and summarised in README
+
+## Phase 9 – Production-style quality
+- [ ] Dockerfiles (backend, frontend) and `docker-compose.yml` (with Postgres)
+- [ ] GitHub Actions: lint + backend tests + frontend build/test on every push
+- [ ] Structured JSON logging with request IDs; error handling middleware
+- [ ] Playwright end-to-end tests: login, onboarding, leave apply → approve
+- [ ] Security review checklist in `docs/SECURITY.md`
+
+## Phase 10 – Free deployment prep and showcase
+- [ ] `render.yaml` for backend (Render free), `vercel.json` for frontend (Vercel free),
+      Neon free Postgres instructions
+- [ ] Auto re-seed demo data on startup / nightly
+- [ ] `docs/DEPLOY.md` step-by-step for the user (Windows friendly)
+- [ ] README rewrite: live demo link placeholder, screenshots/GIF, architecture diagram
+      (Mermaid), tech stack, engineering decisions (why 2 agents, why HITL, why
+      deterministic workflows), how to run locally
