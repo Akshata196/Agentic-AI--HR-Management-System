@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Bot, Check, CircleAlert, Loader2, MessageCircle, Send, Wrench, X } from "lucide-react";
+import { Bot, Check, CircleAlert, Loader2, Send, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge, Button } from "@/components/ui";
@@ -88,9 +88,8 @@ function Bubble({ msg, onDecide }: { msg: ChatMessage; onDecide: (approve: boole
 
 const SUGGESTIONS = ["What is my leave balance?", "Show my open tickets", "Which holidays are coming up?"];
 
-export function ChatPanel() {
+export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();
-  const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
@@ -135,19 +134,13 @@ export function ChatPanel() {
     }
   }
 
-  if (!open) {
-    return (
-      <Button className="fixed bottom-5 right-5 z-40 h-12 rounded-full px-5 shadow-lg" onClick={() => setOpen(true)} aria-label="Open HR Assistant">
-        <MessageCircle className="h-5 w-5" aria-hidden /> Ask HR Assistant
-      </Button>
-    );
-  }
-
+  // Always mounted (so the conversation survives closing); docked as a full-height side panel.
   return (
-    <section aria-label="HR Assistant" className="fixed bottom-0 right-0 z-40 flex h-[min(640px,100vh)] w-full flex-col border bg-card shadow-2xl sm:bottom-5 sm:right-5 sm:w-[400px] sm:rounded-2xl">
-      <header className="flex items-center justify-between border-b px-4 py-3">
+    <aside aria-label="HR Assistant" hidden={!open}
+      className="fixed inset-0 z-40 flex flex-col bg-card sm:static sm:inset-auto sm:sticky sm:top-0 sm:h-screen sm:w-[420px] sm:shrink-0 sm:border-l">
+      <header className="flex h-14 shrink-0 items-center justify-between border-b px-4">
         <div className="flex items-center gap-2 font-semibold"><Bot className="h-5 w-5 text-primary" aria-hidden /> HR Assistant</div>
-        <Button variant="ghost" size="icon" aria-label="Close assistant" onClick={() => setOpen(false)}><X className="h-4 w-4" /></Button>
+        <Button variant="ghost" size="icon" aria-label="Close assistant" onClick={onClose}><X className="h-4 w-4" /></Button>
       </header>
       <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
         {messages.length === 0 && (
@@ -167,6 +160,6 @@ export function ChatPanel() {
           className="min-w-0 flex-1 rounded-md border bg-card px-3 py-2 text-sm focus-visible:outline-2 focus-visible:outline-primary" />
         <Button type="submit" size="icon" aria-label="Send" disabled={busy || !input.trim()}><Send className="h-4 w-4" /></Button>
       </form>
-    </section>
+    </aside>
   );
 }

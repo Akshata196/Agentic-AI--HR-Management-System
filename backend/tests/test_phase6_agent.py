@@ -365,3 +365,12 @@ def test_provider_extras_are_echoed_back_to_the_model(client):
     chat(client, "E101", "departments?", fake)
     assistant = fake.calls[1][0][-2]
     assert assistant["tool_calls"][0]["extra_content"] == sig and assistant["content"] == ""
+
+
+def test_find_employee_by_id_or_partial_name_and_manager_name(client):
+    fake = FakeLLM(calls(call("get_my_profile", "a"), ToolCall("b", "find_employee", {"name": "M01"}),
+                         ToolCall("c", "find_employee", {"name": "okafor"})), say("ok"))
+    events = chat(client, "E101", "who is my manager", fake)
+    results = [e["summary"] for e in events if e["type"] == "tool_result"]
+    assert "Mia Okafor" in results[0] and '"manager_name"' in results[0]
+    assert "Mia Okafor" in results[1] and "Mia Okafor" in results[2]

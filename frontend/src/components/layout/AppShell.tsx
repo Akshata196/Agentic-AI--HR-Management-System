@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bell, CalendarDays, ClipboardCheck, GitBranch, LayoutDashboard, LogOut, Mail, Menu, Moon, ScrollText, Sun, Ticket, Users, BarChart3, FlaskConical } from "lucide-react";
+import { Bell, CalendarDays, ClipboardCheck, GitBranch, LayoutDashboard, LogOut, Mail, Menu, MessageCircle, Moon, ScrollText, Sun, Ticket, Users, BarChart3, FlaskConical } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ChatPanel } from "@/components/chat/ChatPanel";
@@ -64,6 +64,7 @@ export function AppShell() {
   const { user, logout } = useAuth();
   const { theme, toggle } = useTheme();
   const [menuOpen, setMenuOpen] = useState(false);
+  const [chatOpen, setChatOpen] = useState(false);
   const hr = isHR(user);
   const mgr = isManagerOrHR(user);
 
@@ -101,6 +102,9 @@ export function AppShell() {
             <Button variant="ghost" size="icon" className="md:hidden" aria-label="Open menu" onClick={() => setMenuOpen(true)}><Menu className="h-5 w-5" /></Button>
             <div className="hidden md:block" />
             <div className="flex items-center gap-1">
+              <Button variant={chatOpen ? "default" : "outline"} size="sm" className="mr-1" aria-pressed={chatOpen} onClick={() => setChatOpen((o) => !o)}>
+                <MessageCircle className="h-4 w-4" aria-hidden /> HR Assistant
+              </Button>
               <Button variant="ghost" size="icon" aria-label="Toggle dark mode" onClick={toggle}>{theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</Button>
               <NotificationBell />
               <div className="ml-2 flex items-center gap-2">
@@ -114,8 +118,8 @@ export function AppShell() {
             </div>
           </header>
           <main className="flex-1 p-4 md:p-8"><Outlet /></main>
-          <ChatPanel />
         </div>
+        <ChatPanel open={chatOpen} onClose={() => setChatOpen(false)} />
       </div>
     </div>
   );

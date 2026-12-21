@@ -77,7 +77,7 @@ class HolidayArgs(Args):
 
 
 class FindEmployeeArgs(Args):
-    name: str = Field(..., min_length=1, max_length=100, description="Full name (case-insensitive).")
+    name: str = Field(..., min_length=1, max_length=100, description="Employee ID like E001, or a (partial) name.")
 
 
 class ListTicketsArgs(Args):
@@ -148,15 +148,32 @@ class OffboardArgs(Args):
 
 
 # ------------------------------------------------------------------ handlers
+_PUBLIC_FIELDS = ("emp_id", "name", "title", "department", "email", "manager_id", "manager_name", "status")
+
+
+def _public(d: dict, directory: dict[str, dict]) -> dict:
+    """Directory fields of one person, with their manager's name filled in."""
+    boss = directory.get(d.get("manager_id") or "")
+    return {k: v for k, v in (d | {"manager_name": boss["name"] if boss else None}).items() if k in _PUBLIC_FIELDS}
+
+
 def _find_employee(a: FindEmployeeArgs, user: CurrentUser, key: str | None) -> Any:
-    ids = employees.search_employee_by_name(a.name)
-    if not ids:
-        return {"matches": [], "note": f"No employee named '{a.name}'."}
-    out = []
-    for emp_id in ids[:5]:
-        d = employees.get_employee_details(emp_id)
-        out.append({k: d.get(k) for k in ("emp_id", "name", "title", "department", "manager_id", "email") if k in d})
-    return {"matches": out}
+    """Look up by employee ID (E001), exact name, or part of a name. Includes the manager's name."""
+    directory = {e["emp_id"]: e for e in employees.list_employees()}
+    query = a.name.strip()
+    found = [directory[query.upper()]] if query.upper() in directory else []
+    if not found:
+        found = [directory[i] for i in employees.search_employee_by_name(query) if i in directory]
+    if not found:
+        found = [e for e in directory.values() if query.lower() in e["name"].lower()]
+    if not found:
+        return {"matches": [], "note": f"No employee matches '{query}'."}
+    return {"matches": [_public(e, directory) for e in found[:5]]}
+
+
+def _my_profile(a: NoArgs, user: CurrentUser, key: str | None) -> Any:
+    directory = {e["emp_id"]: e for e in employees.list_employees()}
+    return _public(directory[user.emp_id], directory) | {"role": user.role.value}
 
 
 def _submit_leave(a: SubmitLeaveArgs, user: CurrentUser, key: str | None) -> Any:
@@ -262,7 +279,9 @@ TOOLS: tuple[Tool, ...] = (
          HolidayArgs, ALL_ROLES, lambda a, u, k: holidays.list_holidays(a.year)),
     Tool("list_departments", "Departments with headcount.", NoArgs, ALL_ROLES,
          lambda a, u, k: departments.list_departments()),
-    Tool("find_employee", "Look up an employee by full name (returns ID, title, department, manager).",
+    Tool("get_my_profile", "Your own profile, including your manager's ID and name. Use for 'who is my manager'.",
+         NoArgs, ALL_ROLES, _my_profile),
+    Tool("find_employee", "Look up an employee by ID (e.g. E001) or name (returns title, department, manager name).",
          FindEmployeeArgs, ALL_ROLES, _find_employee),
     Tool("list_tickets", "IT / equipment tickets you may see, optionally by status or employee.",
          ListTicketsArgs, ALL_ROLES,
