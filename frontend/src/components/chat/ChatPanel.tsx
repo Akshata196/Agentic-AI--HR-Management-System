@@ -86,6 +86,21 @@ function Bubble({ msg, onDecide }: { msg: ChatMessage; onDecide: (approve: boole
   );
 }
 
+const WIDTH_KEY = "hr_chat_width";
+const MIN_W = 320;
+const clampWidth = (w: number) => Math.max(MIN_W, Math.min(w, Math.max(MIN_W, Math.min(900, window.innerWidth - 320))));
+
+/** Panel width the user dragged to (remembered between visits). */
+function useChatWidth() {
+  const [width, setWidthState] = useState<number>(() => clampWidth(Number(localStorage.getItem(WIDTH_KEY)) || 420));
+  const setWidth = (w: number) => {
+    const next = clampWidth(w);
+    setWidthState(next);
+    localStorage.setItem(WIDTH_KEY, String(next));
+  };
+  return [width, setWidth] as const;
+}
+
 const SUGGESTIONS = ["What is my leave balance?", "Show my open tickets", "Which holidays are coming up?"];
 
 export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
@@ -93,6 +108,7 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [input, setInput] = useState("");
   const [busy, setBusy] = useState(false);
+  const [width, setWidth] = useChatWidth();
   const nextId = useRef(1);
   const bottom = useRef<HTMLDivElement>(null);
 
@@ -136,11 +152,17 @@ export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => voi
 
   // Always mounted (so the conversation survives closing); docked as a full-height side panel.
   return (
-    <aside aria-label="HR Assistant" hidden={!open}
-      className="fixed inset-0 z-40 flex flex-col bg-card sm:static sm:inset-auto sm:sticky sm:top-0 sm:h-screen sm:w-[420px] sm:shrink-0 sm:border-l">
+    <aside aria-label="HR Assistant Agent" hidden={!open} style={{ "--chat-w": `${width}px` } as React.CSSProperties}
+      className="fixed inset-0 z-40 flex flex-col bg-card sm:static sm:inset-auto sm:sticky sm:top-0 sm:h-screen sm:w-[var(--chat-w)] sm:shrink-0 sm:border-l">
+      <div role="separator" aria-orientation="vertical" aria-label="Resize assistant (drag, or use arrow keys)" aria-valuenow={width} aria-valuemin={MIN_W} tabIndex={0}
+        className="absolute inset-y-0 left-0 z-10 hidden w-2 -translate-x-1/2 cursor-col-resize touch-none hover:bg-primary/40 focus-visible:bg-primary/60 sm:block"
+        onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
+        onPointerMove={(e) => { if (e.currentTarget.hasPointerCapture(e.pointerId)) setWidth(window.innerWidth - e.clientX); }}
+        onKeyDown={(e) => { if (e.key === "ArrowLeft") setWidth(width + 24); if (e.key === "ArrowRight") setWidth(width - 24); }}
+        onDoubleClick={() => setWidth(420)} />
       <header className="flex h-14 shrink-0 items-center justify-between border-b px-4">
-        <div className="flex items-center gap-2 font-semibold"><Bot className="h-5 w-5 text-primary" aria-hidden /> HR Assistant</div>
-        <Button variant="ghost" size="icon" aria-label="Close assistant" onClick={onClose}><X className="h-4 w-4" /></Button>
+        <div className="flex items-center gap-2 font-semibold"><Bot className="h-5 w-5 text-primary" aria-hidden /> HR Assistant Agent</div>
+        <Button variant="ghost" size="icon" aria-label="Close HR Assistant Agent" onClick={onClose}><X className="h-4 w-4" /></Button>
       </header>
       <div className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
         {messages.length === 0 && (

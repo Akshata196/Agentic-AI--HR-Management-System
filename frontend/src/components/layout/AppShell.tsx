@@ -103,7 +103,7 @@ export function AppShell() {
             <div className="hidden md:block" />
             <div className="flex items-center gap-1">
               <Button variant={chatOpen ? "default" : "outline"} size="sm" className="mr-1" aria-pressed={chatOpen} onClick={() => setChatOpen((o) => !o)}>
-                <MessageCircle className="h-4 w-4" aria-hidden /> HR Assistant
+                <MessageCircle className="h-4 w-4" aria-hidden /> HR Assistant Agent
               </Button>
               <Button variant="ghost" size="icon" aria-label="Toggle dark mode" onClick={toggle}>{theme === "dark" ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}</Button>
               <NotificationBell />
