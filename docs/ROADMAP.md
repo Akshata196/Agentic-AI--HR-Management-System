@@ -6,10 +6,10 @@ Each phase ends with: tests passing, ROADMAP ticked, PROGRESS.md updated, one gi
 ---
 
 ## Phase 0 – Baseline
-- [ ] Run existing tests (`uv run pytest tests -q`) and record the result in PROGRESS.md
-- [ ] Read the whole codebase and write `docs/ARCHITECTURE_BEFORE.md`: modules, tools,
+- [x] Run existing tests (`uv run pytest tests -q`) and record the result in PROGRESS.md
+- [x] Read the whole codebase and write `docs/ARCHITECTURE_BEFORE.md`: modules, tools,
       data model, and a list of bugs / security issues found
-- [ ] Create `docs/PROGRESS.md`
+- [x] Create `docs/PROGRESS.md`
 
 ## Phase 1 – Cleanup and structure
 - [ ] Restructure into `backend/` (Python) and `frontend/` (empty for now).
