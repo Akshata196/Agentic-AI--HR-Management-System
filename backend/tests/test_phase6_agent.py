@@ -336,3 +336,22 @@ def test_run_agent_directly_acts_as_the_given_user(world):
     fake = FakeLLM(calls(call("get_leave_balance")), say("ok"))
     events = list(run_agent(CurrentUser("E101", Role.EMPLOYEE), "Evan Brooks", [{"role": "user", "content": "hi"}], fake))
     assert events[1]["ok"] is True
+
+
+def test_real_client_retries_a_busy_service(monkeypatch):
+    from pydantic import SecretStr
+
+    from hrms.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "llm_api_key", SecretStr("test-key"))
+    monkeypatch.setattr(llm_module.time, "sleep", lambda s: None)
+    answers = [httpx.Response(503), httpx.Response(200, json={"choices": [{"message": {"content": "hi"}}]})]
+    monkeypatch.setattr(llm_module.httpx, "post", lambda *a, **k: answers.pop(0))
+    assert OpenAICompatClient().chat([{"role": "user", "content": "x"}], []).content == "hi"
+
+    monkeypatch.setattr(llm_module.httpx, "post", lambda *a, **k: httpx.Response(503))
+    with pytest.raises(llm_module.LLMError, match="overloaded"):
+        OpenAICompatClient().chat([{"role": "user", "content": "x"}], [])
+    monkeypatch.setattr(llm_module.httpx, "post", lambda *a, **k: httpx.Response(404))
+    with pytest.raises(llm_module.LLMError, match="LLM_MODEL"):
+        OpenAICompatClient().chat([{"role": "user", "content": "x"}], [])

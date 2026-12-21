@@ -5,6 +5,7 @@ implements the same :class:`LLMClient` protocol, so no network is ever needed.
 """
 import json
 import logging
+import time
 from dataclasses import dataclass, field
 from typing import Any, Protocol
 
@@ -74,15 +75,21 @@ class OpenAICompatClient:
             body["tools"] = tools
             body["tool_choice"] = "auto"
         url = settings.llm_base_url.rstrip("/") + "/chat/completions"
-        try:
-            response = httpx.post(
-                url, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=settings.llm_timeout_seconds
-            )
-        except httpx.TimeoutException:
-            raise LLMError("The AI service took too long to answer. Please try again.") from None
-        except httpx.HTTPError:
-            logger.warning("LLM request failed (network)")
-            raise LLMError("Cannot reach the AI service. Check your internet connection and LLM_BASE_URL.") from None
+        response = None
+        for attempt in range(3):  # 502/503/504 are usually a short overload on the provider's side
+            try:
+                response = httpx.post(
+                    url, json=body, headers={"Authorization": f"Bearer {key}"}, timeout=settings.llm_timeout_seconds
+                )
+            except httpx.TimeoutException:
+                raise LLMError("The AI service took too long to answer. Please try again.") from None
+            except httpx.HTTPError:
+                logger.warning("LLM request failed (network)")
+                raise LLMError("Cannot reach the AI service. Check your internet and LLM_BASE_URL.") from None
+            if response.status_code not in (502, 503, 504) or attempt == 2:
+                break
+            logger.warning("LLM returned HTTP %s, retrying", response.status_code)
+            time.sleep(1.5 * (attempt + 1))
 
         if response.status_code == 429:
             raise LLMRateLimited(
@@ -90,6 +97,13 @@ class OpenAICompatClient:
             )
         if response.status_code in (401, 403):
             raise LLMError("The AI service rejected the API key. Check LLM_API_KEY in the backend .env file.")
+        if response.status_code == 404:
+            raise LLMError(f"The AI service does not know the model '{settings.llm_model}'. Check LLM_MODEL.")
+        if response.status_code in (502, 503, 504):
+            raise LLMError(
+                f"The AI service is overloaded right now (HTTP {response.status_code}). "
+                "Please try again in a moment, or set a different LLM_MODEL."
+            )
         if response.status_code >= 400:
             logger.warning("LLM returned HTTP %s", response.status_code)
             raise LLMError(f"The AI service returned an error (HTTP {response.status_code}). Please try again.")
