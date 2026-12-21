@@ -1,9 +1,9 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { Bot, Check, CircleAlert, Loader2, Send, Wrench, X } from "lucide-react";
+import { Bot, Check, CircleAlert, FileText, Loader2, Send, Wrench, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Badge, Button } from "@/components/ui";
-import { api, streamChat, type ChatEvent } from "@/lib/api";
+import { api, streamChat, type ChatEvent, type PolicySource } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
 interface ToolStep { id: string; name: string; args: Record<string, unknown>; ok?: boolean; summary?: string }
@@ -14,6 +14,7 @@ export interface ChatMessage {
   content: string;
   steps?: ToolStep[];
   proposal?: Proposal;
+  sources?: PolicySource[];
   error?: boolean;
 }
 
@@ -23,7 +24,11 @@ export function applyEvent(msg: ChatMessage, e: ChatEvent): ChatMessage {
     case "tool_call":
       return { ...msg, steps: [...(msg.steps ?? []), { id: e.id, name: e.name, args: e.args }] };
     case "tool_result":
-      return { ...msg, steps: (msg.steps ?? []).map((s) => (s.id === e.id ? { ...s, ok: e.ok, summary: e.summary } : s)) };
+      return {
+        ...msg,
+        steps: (msg.steps ?? []).map((s) => (s.id === e.id ? { ...s, ok: e.ok, summary: e.summary } : s)),
+        sources: e.sources?.length ? [...(msg.sources ?? []), ...e.sources.filter((n) => !(msg.sources ?? []).some((o) => o.policy === n.policy && o.section === n.section))] : msg.sources,
+      };
     case "confirmation_required":
       return { ...msg, proposal: { token: e.token, tool: e.tool, summary: e.summary, state: "open" } };
     case "message":
@@ -54,6 +59,24 @@ export function ToolTimeline({ steps }: { steps: ToolStep[] }) {
   );
 }
 
+/** "Source chips": which policy sections the answer came from. Passage text is shown as plain text only. */
+export function SourceChips({ sources }: { sources: PolicySource[] }) {
+  return (
+    <div className="mt-2">
+      <p className="mb-1 text-xs font-medium text-muted-foreground">Sources</p>
+      <ul aria-label="Sources" className="flex flex-wrap gap-1.5">
+        {sources.map((s) => (
+          <li key={`${s.policy}-${s.section}`}>
+            <span title={s.text} className="inline-flex items-center gap-1 rounded-full border bg-card px-2 py-0.5 text-xs">
+              <FileText className="h-3 w-3 text-primary" aria-hidden />{s.title} · {s.section}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 export function ConfirmCard({ proposal, onDecide }: { proposal: Proposal; onDecide: (approve: boolean) => void }) {
   return (
     <div role="group" aria-label="Confirm action" className="mt-2 rounded-lg border border-warning/50 bg-warning/10 p-3 text-sm">
@@ -80,6 +103,7 @@ function Bubble({ msg, onDecide }: { msg: ChatMessage; onDecide: (approve: boole
       <div className={cn("max-w-[90%] rounded-2xl px-3 py-2 text-sm", mine ? "bg-primary text-primary-foreground" : msg.error ? "border border-danger/30 bg-danger/10" : "bg-muted")}>
         {msg.steps && msg.steps.length > 0 && <ToolTimeline steps={msg.steps} />}
         {msg.content && <p className="whitespace-pre-wrap break-words">{msg.content}</p>}
+        {msg.sources && msg.sources.length > 0 && <SourceChips sources={msg.sources} />}
         {msg.proposal && <ConfirmCard proposal={msg.proposal} onDecide={onDecide} />}
       </div>
     </div>
@@ -101,7 +125,7 @@ function useChatWidth() {
   return [width, setWidth] as const;
 }
 
-const SUGGESTIONS = ["What is my leave balance?", "Show my open tickets", "Which holidays are coming up?"];
+const SUGGESTIONS = ["What is my leave balance?", "How many days can I work from home?", "Show my open tickets"];
 
 export function ChatPanel({ open, onClose }: { open: boolean; onClose: () => void }) {
   const qc = useQueryClient();

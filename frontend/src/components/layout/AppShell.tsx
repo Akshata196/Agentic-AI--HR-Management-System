@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Bell, CalendarDays, ClipboardCheck, GitBranch, LayoutDashboard, LogOut, Mail, Menu, MessageCircle, Moon, ScrollText, Sun, Ticket, Users, BarChart3, FlaskConical } from "lucide-react";
+import { Bell, CalendarDays, ClipboardCheck, GitBranch, LayoutDashboard, LogOut, Mail, Menu, MessageCircle, Moon, ScrollText, Sun, Ticket, Users, BarChart3, FlaskConical, BookOpen } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
 import { ChatPanel } from "@/components/chat/ChatPanel";
@@ -78,6 +78,7 @@ export function AppShell() {
     { to: "/reports", label: "Reports", icon: BarChart3, show: mgr },
     { to: "/audit", label: "Audit log", icon: ScrollText, show: hr },
     { to: "/outbox", label: "Email outbox", icon: Mail, show: hr },
+    { to: "/policies", label: "Policies", icon: BookOpen, show: hr },
   ];
 
   return (

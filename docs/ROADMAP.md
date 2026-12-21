@@ -97,15 +97,15 @@ Other modules:
 - [x] Tests with a fake LLM (no network in tests)
 
 ## Phase 7 – Policy agent (read-only RAG)
-- [ ] 6 fictional AtliQ policy docs in `backend/policies/` (Leave, WFH, Code of Conduct,
+- [x] 6 fictional AtliQ policy docs in `backend/policies/` (Leave, WFH, Code of Conduct,
       IT Assets, Travel, Onboarding)
-- [ ] Ingestion: chunk by section, embed with fastembed (bge-small); Chroma locally,
+- [x] Ingestion: chunk by section, embed with fastembed (bge-small); Chroma locally,
       pgvector when DATABASE_URL is Postgres
-- [ ] Policy agent with only `search_policy`; answers with citations or
+- [x] Policy agent with only `search_policy`; answers with citations or
       "Not covered in policy"
-- [ ] Exposed to the main agent as tool `ask_policy(question)`
-- [ ] Source chips in chat UI; admin page to upload and re-index policies
-- [ ] Tests: policy agent has no write tools
+- [x] Exposed to the main agent as tool `ask_policy(question)`
+- [x] Source chips in chat UI; admin page to upload and re-index policies
+- [x] Tests: policy agent has no write tools
 
 ## Phase 8 – Evaluation
 - [ ] Extend `evaluation/`: dataset of prompts with expected tools/outcomes

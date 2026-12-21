@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
-import { applyEvent, ConfirmCard, ToolTimeline, type ChatMessage } from "@/components/chat/ChatPanel";
+import { applyEvent, ConfirmCard, SourceChips, ToolTimeline, type ChatMessage } from "@/components/chat/ChatPanel";
 import { parseSse, type ChatEvent } from "@/lib/api";
 
 const base: ChatMessage = { id: 1, role: "assistant", content: "", steps: [] };
@@ -51,5 +51,22 @@ describe("chat components", () => {
     render(<ConfirmCard proposal={{ token: "t", tool: "x", summary: "Create a ticket", state: "done", note: "Ticket T0001 created" }} onDecide={vi.fn()} />);
     expect(screen.queryByRole("button", { name: "Confirm" })).toBeNull();
     expect(screen.getByText(/Ticket T0001 created/)).toBeInTheDocument();
+  });
+});
+
+describe("policy sources", () => {
+  const source = { ref: 1, policy: "wfh-policy", title: "Work From Home Policy", section: "Hybrid schedule", text: "Up to 2 days.", score: 0.8 };
+
+  it("collects sources from tool results without duplicates", () => {
+    const first = applyEvent(base, { type: "tool_result", id: "a", name: "ask_policy", ok: true, summary: "Up to 2 days [1]", sources: [source] });
+    const again = applyEvent(first, { type: "tool_result", id: "b", name: "ask_policy", ok: true, summary: "x", sources: [source] });
+    expect(again.sources).toEqual([source]);
+  });
+
+  it("renders source chips as plain text with the passage as tooltip", () => {
+    render(<SourceChips sources={[{ ...source, text: "<img src=x onerror=alert(1)>" }]} />);
+    const chip = screen.getByText(/Work From Home Policy · Hybrid schedule/);
+    expect(chip).toHaveAttribute("title", "<img src=x onerror=alert(1)>");
+    expect(document.querySelector("img")).toBeNull();
   });
 });

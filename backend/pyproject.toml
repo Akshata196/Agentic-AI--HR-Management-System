@@ -18,6 +18,8 @@ dependencies = [
     "pyjwt>=2.13.0",
     "slowapi>=0.1.10",
     "httpx>=0.28.1",
+    "fastembed>=0.10.0",
+    "chromadb>=1.5.9",
 ]
 
 [dependency-groups]

@@ -10,6 +10,7 @@ import Leave from "@/pages/Leave";
 import Login from "@/pages/Login";
 import Meetings from "@/pages/Meetings";
 import Outbox from "@/pages/Outbox";
+import Policies from "@/pages/Policies";
 import Reports from "@/pages/Reports";
 import Tickets from "@/pages/Tickets";
 import Workflows from "@/pages/Workflows";
@@ -36,6 +37,7 @@ export default function App() {
         <Route path="reports" element={<Reports />} />
         <Route path="audit" element={<Audit />} />
         <Route path="outbox" element={<Outbox />} />
+        <Route path="policies" element={<Policies />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
     </Routes>

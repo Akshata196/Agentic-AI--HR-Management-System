@@ -12,5 +12,6 @@ dist/
 evaluation/results/*
 !evaluation/results/.gitkeep
 logs/
+.rag/
 
 .pytest_cache/

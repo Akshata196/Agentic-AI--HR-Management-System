@@ -293,3 +293,35 @@ npm run dev      # sign in, click "Ask HR Assistant" (bottom right)
 - I could not try it against a real model (no key available to me), so please test a few prompts, e.g. "What is my leave balance?",
   "Raise a ticket for a new mouse" (confirm card), "Approve Evan's leave" (it must refuse). Model names change; if Gemini answers 404, check `LLM_MODEL`.
 - The "used confirmation" list is in memory (fine for one API process; multiple workers would need a shared store, Phase 9).
+
+
+## Phase 7 – Policy agent, read-only RAG (2026-12-21)
+**What changed**
+- 6 fictional policy documents in `backend/policies/` (Leave, WFH, Code of Conduct, IT Assets, Travel, Onboarding).
+- `hrms/policy_rag.py`: chunk by `##` section, embedder (fastembed `bge-small`, or an offline hash embedder), vector store
+  (Chroma on disk; pgvector when `DATABASE_URL` is Postgres; in-memory for tests). The index rebuilds itself when files change.
+- `agent/policy_agent.py`: the Policy agent. Only tool `search_policy`, max 2 searches, answers only from retrieved passages with
+  `[n]` citations; code rejects answers without a valid citation -> "Not covered in policy". Passages are wrapped as untrusted data.
+- Main agent: new read tool `ask_policy(question)` (all roles); tool results carry `sources`, shown as chips in the chat.
+- API (HR only): `PUT /api/policies/{name}` (upload/replace + re-index), `POST /api/policies/index`, `GET /api/policies/index/status`.
+  New guard actions `policy.search` (everyone) and `policy.manage` (HR; denied attempts are audited). UI: **Policies** page (HR).
+- Dependencies added: `fastembed`, `chromadb`. New settings `POLICY_EMBEDDER`, `POLICY_VECTOR_STORE`, `RAG_DATA_DIR`, `POLICY_TOP_K`, `POLICY_MIN_SCORE`.
+- Tests caught (and I fixed) a missing `g.check()` that let any user upload policies; there is now a regression test.
+
+**Results:** backend `uv run pytest -q` -> all passed (37 new in `tests/test_phase7_policy.py`, fake LLM, offline embedder, no network);
+`uv run ruff check .` clean; frontend `npm test` 31 passed, `npm run build` OK.
+
+**How to run (PowerShell)**
+```powershell
+# backend/
+uv sync
+uv run uvicorn api.main:app --reload --port 8000
+# frontend/
+npm run dev    # chat: "How many days can I work from home?"; HR login: Policies page
+```
+**Manual steps for you**
+- Ask a policy question once: fastembed downloads the bge-small model (~130 MB) into `backend/.rag/models` the first time. My sandbox
+  could not download it, so **the real embedding model and the default similarity cut-off (0.45) are untested**; if good questions
+  answer "Not covered", lower `POLICY_MIN_SCORE` (e.g. 0.35). To avoid the download use `POLICY_EMBEDDER=hash` (weaker search).
+- The pgvector store is written but not tested (tests run on SQLite); try it when you move to Postgres (Phase 10).
+- Also not tried against a real LLM: please test a few questions, including one outside policy ("Do we get free pizza?").

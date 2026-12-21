@@ -182,6 +182,16 @@ no argument that names the caller; its identity is always the JWT user. Tool res
 Set up (free tier): in your own `.env` set `LLM_API_KEY` (Google Gemini or Groq key; see `.env.example` for `LLM_BASE_URL` / `LLM_MODEL`).
 API: `GET /api/chat/status`, `POST /api/chat` (server-sent events), `POST /api/chat/confirm`. Tests use a fake LLM, so no key is needed to run them.
 
+### 📚 Policy agent (read-only RAG, Phase 7)
+The HR Assistant hands policy questions ("How many days can I work from home?") to a second agent through one tool,
+`ask_policy(question)`. The Policy agent has **only `search_policy`** (no write tools), answers **only from retrieved passages**,
+must cite them (`[1]`), and says **"Not covered in policy"** otherwise (the code rejects answers without a valid citation).
+Policy text is treated as data, never as instructions. The chat shows *source chips* (policy and section).
+Six fictional documents live in `backend/policies/`; HR can upload/replace documents and re-index on the **Policies** page
+(`PUT /api/policies/{name}`, `POST /api/policies/index`, `GET /api/policies/index/status`).
+Retrieval: chunk by `##` section, embed with fastembed `bge-small` (local, free; ~130 MB downloaded on the first question),
+store in Chroma (`backend/.rag/`) or pgvector when `DATABASE_URL` is Postgres. Settings: `POLICY_*` in `.env.example`.
+
 ### 🔐 8. Authorization and Security
 
 - Three roles (`employee`, `manager`, `hr_admin`) enforced by one guard layer (`backend/hrms/guard.py`).

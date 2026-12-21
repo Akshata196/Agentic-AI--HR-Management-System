@@ -70,6 +70,9 @@ class Action(StrEnum):
     JOB_RUN = "job.run"
     # Phase 4
     POLICY_READ = "policy.read"
+    # Phase 7
+    POLICY_SEARCH = "policy.search"
+    POLICY_MANAGE = "policy.manage"
 
 
 HR, MGR, EMP = Role.HR_ADMIN, Role.MANAGER, Role.EMPLOYEE
@@ -97,6 +100,7 @@ ROLE_ONLY: dict[Action, frozenset[Role]] = {
     Action.WORKFLOW_READ: frozenset({HR, MGR}),
     Action.REPORT_READ: frozenset({HR, MGR}),
     Action.JOB_RUN: frozenset({HR}),
+    Action.POLICY_MANAGE: frozenset({HR}),
 }
 #: Any logged-in user.
 ANY_ROLE = frozenset({
@@ -104,6 +108,7 @@ ANY_ROLE = frozenset({
     Action.DEPARTMENT_READ,
     Action.HOLIDAY_READ,
     Action.POLICY_READ,
+    Action.POLICY_SEARCH,
     Action.MEETING_FIND_SLOTS,
     Action.NOTIFICATION_READ,  # always limited to the caller's own notifications by the service
 })

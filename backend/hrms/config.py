@@ -81,6 +81,16 @@ class Settings(BaseSettings):
     rate_limit_login: str = "10/minute"
     # Folder with the HR policy documents (Markdown files).
     policies_dir: Path = BACKEND_DIR / "policies"
+    # --- Policy agent / RAG (Phase 7) ----------------------------------------
+    # fastembed = local bge-small model (downloads ~130 MB on first use); hash = tiny offline fallback (tests).
+    policy_embedder: Literal["fastembed", "hash"] = "fastembed"
+    # auto = pgvector when DATABASE_URL is Postgres, otherwise Chroma on local disk. memory is for tests.
+    policy_vector_store: Literal["auto", "chroma", "pgvector", "memory"] = "auto"
+    # Where Chroma and the downloaded embedding model are kept (git-ignored).
+    rag_data_dir: Path = BACKEND_DIR / ".rag"
+    policy_top_k: int = Field(default=4, ge=1, le=10)
+    # Passages scoring below this cosine similarity are ignored. Empty = the embedder's own default.
+    policy_min_score: float | None = Field(default=None, ge=0, le=1)
     # Passwords of the three demo accounts, used ONLY by ``python -m hrms.seed``. Without a value the
     # matching account is not created (so no default password ever exists).
     demo_password_hr: SecretStr | None = None

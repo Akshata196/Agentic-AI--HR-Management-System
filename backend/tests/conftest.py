@@ -58,6 +58,22 @@ def manual_leave_approval_by_default(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def offline_policy_search(monkeypatch, tmp_path):
+    """Policy search in tests: offline hash embedder, in-memory vector store, policies in a temp folder."""
+    from hrms import policy_rag
+    from hrms.config import get_settings
+
+    monkeypatch.setenv("POLICY_EMBEDDER", "hash")
+    monkeypatch.setenv("POLICY_VECTOR_STORE", "memory")
+    monkeypatch.setenv("RAG_DATA_DIR", str(tmp_path / "rag"))
+    monkeypatch.setenv("POLICIES_DIR", str(tmp_path / "policies"))
+    get_settings.cache_clear()
+    policy_rag._MEMORY_STORES.clear()
+    yield
+    policy_rag._MEMORY_STORES.clear()
+
+
+@pytest.fixture(autouse=True)
 def no_user_by_default():
     """Tests start logged out; the user never leaks from one test to the next."""
     set_current_user(None)

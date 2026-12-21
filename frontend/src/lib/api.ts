@@ -53,10 +53,13 @@ export async function api<T>(path: string, options: { method?: string; body?: un
   return data as T;
 }
 
+/** A policy passage the Policy agent cited (`ref` is the [n] used in the answer). */
+export interface PolicySource { ref: number; policy: string; title: string; section: string; text: string; score: number }
+
 /** One event streamed by `POST /api/chat` (server-sent events). */
 export type ChatEvent =
   | { type: "tool_call"; id: string; name: string; args: Record<string, unknown>; step: number }
-  | { type: "tool_result"; id: string; name: string; ok: boolean; summary: string }
+  | { type: "tool_result"; id: string; name: string; ok: boolean; summary: string; sources?: PolicySource[] }
   | { type: "confirmation_required"; token: string; tool: string; summary: string; args: Record<string, unknown>; expires_in: number }
   | { type: "message"; content: string }
   | { type: "error"; code: string; message: string }

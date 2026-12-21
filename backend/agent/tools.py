@@ -19,6 +19,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from hrms.context import CurrentUser, Role
 from hrms.directory_manager import DepartmentManager, HolidayManager
 from hrms.employee_manager import EmployeeManager
+from hrms.errors import ValidationFailed
 from hrms.leave_manager import LeaveManager
 from hrms.meeting_manager import MeetingManager
 from hrms.notification_manager import NotificationManager
@@ -74,6 +75,10 @@ class LeaveRequestsArgs(Args):
 
 class HolidayArgs(Args):
     year: int | None = Field(None, ge=2000, le=2100)
+
+
+class AskPolicyArgs(Args):
+    question: str = Field(..., min_length=3, max_length=500, description="The policy question, in the user's words.")
 
 
 class FindEmployeeArgs(Args):
@@ -169,6 +174,17 @@ def _find_employee(a: FindEmployeeArgs, user: CurrentUser, key: str | None) -> A
     if not found:
         return {"matches": [], "note": f"No employee matches '{query}'."}
     return {"matches": [_public(e, directory) for e in found[:5]]}
+
+
+def _ask_policy(a: AskPolicyArgs, user: CurrentUser, key: str | None) -> Any:
+    """Hand the question to the read-only Policy agent (imported here: it imports this package's LLM client)."""
+    from agent.llm import LLMError
+    from agent.policy_agent import ask_policy
+
+    try:
+        return ask_policy(a.question)
+    except LLMError as exc:
+        raise ValidationFailed(str(exc)) from exc
 
 
 def _my_profile(a: NoArgs, user: CurrentUser, key: str | None) -> Any:
@@ -279,6 +295,10 @@ TOOLS: tuple[Tool, ...] = (
          HolidayArgs, ALL_ROLES, lambda a, u, k: holidays.list_holidays(a.year)),
     Tool("list_departments", "Departments with headcount.", NoArgs, ALL_ROLES,
          lambda a, u, k: departments.list_departments()),
+    Tool("ask_policy",
+         "Answer a question about company HR policy (leave rules, work from home, conduct, IT assets, travel, "
+         "onboarding) through the read-only Policy agent. Gives a cited answer or 'Not covered in policy'.",
+         AskPolicyArgs, ALL_ROLES, _ask_policy),
     Tool("get_my_profile", "Your own profile, including your manager's ID and name. Use for 'who is my manager'.",
          NoArgs, ALL_ROLES, _my_profile),
     Tool("find_employee", "Look up an employee by ID (e.g. E001) or name (returns title, department, manager name).",
