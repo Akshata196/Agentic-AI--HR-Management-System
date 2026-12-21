@@ -7,7 +7,7 @@ import { isHR, isManagerOrHR, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
 import { useNotifications } from "@/lib/queries";
 import { useTheme } from "@/lib/theme";
-import { cn, formatDateTime } from "@/lib/utils";
+import { cn, formatDateTime, roleLabel } from "@/lib/utils";
 
 interface NavItem { to: string; label: string; icon: typeof Users; show: boolean }
 
@@ -106,7 +106,7 @@ export function AppShell() {
                 <Avatar name={user?.name ?? "?"} />
                 <div className="hidden text-sm leading-tight sm:block">
                   <div className="font-medium">{user?.name}</div>
-                  <Badge tone="info">{user?.role}</Badge>
+                  <Badge tone="info">{roleLabel(user?.role)}</Badge>
                 </div>
                 <Button variant="ghost" size="icon" aria-label="Log out" onClick={logout}><LogOut className="h-4 w-4" /></Button>
               </div>

@@ -31,8 +31,10 @@ upgrading to FastAPI backend + React frontend + 2 AI agents.
   - Policy agent: read-only RAG over HR policy docs, exposed to the main agent as
     one tool `ask_policy(question)`. It has NO write tools. Answers only from retrieved
     text with citations, otherwise "Not covered in policy".
-- Human-in-the-loop: leave decisions are made only by a logged-in manager/HR clicking
-  Approve/Reject in the UI. The AI can never approve.
+- Human-in-the-loop: leave above the employee's balance is decided only by a logged-in manager/HR
+  clicking Approve/Reject in the UI. Leave within the balance is auto-approved by the service-layer
+  policy (`LEAVE_AUTO_APPROVE`, audited as `leave_request.auto_approved`). The AI can never approve;
+  it can only submit, and the same policy applies. (Changed by the user on 2026-12-21.)
 - Long workflows (onboarding, offboarding) are deterministic state machines in code
   with retries; the AI only starts them and reports results.
 - Emails: default `EMAIL_MODE=outbox` (saved to DB and shown in UI). Real SMTP only when

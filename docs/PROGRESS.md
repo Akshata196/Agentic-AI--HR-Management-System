@@ -230,3 +230,17 @@ npm run build
 - Optional: put the same demo passwords in `frontend/.env.local` as `VITE_DEMO_PASSWORD_HR/MANAGER/EMPLOYEE` for true
   one-click login. These are public build-time values, so use demo-only passwords. Without them the buttons fill in the ID.
 - I could not click through the UI against your seeded database (needs your `.env`), so please do a quick visual check of each page.
+
+### Phase 5 follow-up fixes (2026-12-21)
+- **Bug fixed:** the API role codes are `employee`, `manager`, `hr_admin`, but the UI compared against "HR Admin"/"Manager",
+  so HR and managers lost Approvals, Workflows, Reports, Audit, Outbox, onboarding and ticket moving. Fixed (`isHR`, `isManager`,
+  `roleLabel`); a test covers it.
+- **Leave auto-approval (your decision):** with `LEAVE_AUTO_APPROVE=true` (default) a request within the employee's balance
+  is approved by the system immediately (balance deducted, history written, audit `leave_request.auto_approved`, employee and
+  manager notified). A request above the balance stays pending for the manager/HR, who may approve it as an exception
+  (balance can go negative). Team-coverage warnings are still shown but do not block auto-approval.
+  Set `LEAVE_AUTO_APPROVE=false` for the old rule (every request needs a human; over-balance is rejected).
+  `CLAUDE.md` was updated to record this rule change.
+- Kanban: drag-and-drop for HR. Onboarding button also on the Employees page.
+- Tests: backend 198 passed (tests default to manual approval; 3 new tests cover the policy), frontend 19 passed.
+- **You must:** restart the backend (new setting defaults to true; add `LEAVE_AUTO_APPROVE=false` to `.env` to disable).

@@ -5,6 +5,7 @@ import { Avatar, Badge, Button, Card, EmptyState, Input, PageHeader, QueryBounda
 import { isHR, useAuth } from "@/lib/auth";
 import { useEmployees } from "@/lib/queries";
 import type { Employee } from "@/lib/types";
+import { roleLabel } from "@/lib/utils";
 
 function OrgNode({ emp, byManager }: { emp: Employee; byManager: Map<string, Employee[]> }) {
   const reports = byManager.get(emp.emp_id) ?? [];
@@ -12,7 +13,7 @@ function OrgNode({ emp, byManager }: { emp: Employee; byManager: Map<string, Emp
     <li>
       <Link to={`/employees/${emp.emp_id}`} className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm hover:bg-muted">
         <Avatar name={emp.name} className="h-7 w-7" />
-        <span><span className="block font-medium leading-tight">{emp.name}</span><span className="block text-xs text-muted-foreground">{emp.title ?? emp.role}</span></span>
+        <span><span className="block font-medium leading-tight">{emp.name}</span><span className="block text-xs text-muted-foreground">{emp.title ?? roleLabel(emp.role)}</span></span>
       </Link>
       {reports.length > 0 && <ul className="ml-4 mt-2 space-y-2 border-l pl-4">{reports.map((r) => <OrgNode key={r.emp_id} emp={r} byManager={byManager} />)}</ul>}
     </li>
@@ -45,7 +46,7 @@ export default function Employees() {
     { key: "title", header: "Title", sortValue: (e) => e.title ?? "" },
     { key: "department", header: "Department", sortValue: (e) => e.department ?? "", render: (e) => e.department ?? "–" },
     { key: "location", header: "Location", sortValue: (e) => e.location ?? "", render: (e) => e.location ?? "–" },
-    { key: "role", header: "Role", sortValue: (e) => e.role },
+    { key: "role", header: "Role", sortValue: (e) => e.role, render: (e) => roleLabel(e.role) },
     { key: "status", header: "Status", sortValue: (e) => e.status, render: (e) => <Badge tone={statusTone(e.status)}>{e.status}</Badge> },
   ];
 

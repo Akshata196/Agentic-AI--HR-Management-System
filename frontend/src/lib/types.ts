@@ -1,4 +1,4 @@
-export type Role = "Employee" | "Manager" | "HR Admin" | string;
+export type Role = "employee" | "manager" | "hr_admin" | string;
 
 export interface User {
   emp_id: string;

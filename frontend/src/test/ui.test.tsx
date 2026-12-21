@@ -89,3 +89,18 @@ describe("TicketCard", () => {
     expect(screen.queryByLabelText("Move T0001")).toBeNull();
   });
 });
+
+import { isHR, isManagerOrHR } from "@/lib/auth";
+import { roleLabel } from "@/lib/utils";
+import type { User } from "@/lib/types";
+
+describe("roles", () => {
+  const u = (role: string): User => ({ emp_id: "E1", name: "A", email: null, role, title: null, department: null });
+  it("uses the API role codes", () => {
+    expect(isHR(u("hr_admin"))).toBe(true);
+    expect(isHR(u("manager"))).toBe(false);
+    expect(isManagerOrHR(u("manager"))).toBe(true);
+    expect(isManagerOrHR(u("employee"))).toBe(false);
+    expect(roleLabel("hr_admin")).toBe("HR Admin");
+  });
+});

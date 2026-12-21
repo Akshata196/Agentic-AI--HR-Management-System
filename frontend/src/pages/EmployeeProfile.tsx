@@ -5,7 +5,7 @@ import { Avatar, Badge, Card, CardTitle, PageHeader, QueryBoundary, statusTone }
 import { api } from "@/lib/api";
 import { nameOf, useEmployees } from "@/lib/queries";
 import type { Balance, Employee } from "@/lib/types";
-import { formatDate } from "@/lib/utils";
+import { formatDate, roleLabel } from "@/lib/utils";
 
 export default function EmployeeProfile() {
   const { empId = "" } = useParams();
@@ -19,14 +19,14 @@ export default function EmployeeProfile() {
       <QueryBoundary query={query}>
         {(e) => (
           <>
-            <PageHeader title={e.name} description={`${e.title ?? e.role} · ${e.department ?? "No department"}`} actions={<Avatar name={e.name} className="h-14 w-14 text-lg" />} />
+            <PageHeader title={e.name} description={`${e.title ?? roleLabel(e.role)} · ${e.department ?? "No department"}`} actions={<Avatar name={e.name} className="h-14 w-14 text-lg" />} />
             <div className="grid gap-4 lg:grid-cols-2">
               <Card>
                 <CardTitle>Profile</CardTitle>
                 <dl className="grid grid-cols-[8rem_1fr] gap-y-2 text-sm">
                   <dt className="text-muted-foreground">Employee ID</dt><dd>{e.emp_id}</dd>
                   <dt className="text-muted-foreground">Email</dt><dd>{e.email ?? "–"}</dd>
-                  <dt className="text-muted-foreground">Role</dt><dd>{e.role}</dd>
+                  <dt className="text-muted-foreground">Role</dt><dd>{roleLabel(e.role)}</dd>
                   <dt className="text-muted-foreground">Manager</dt><dd>{nameOf(all.data, e.manager_id)}</dd>
                   <dt className="text-muted-foreground">Location</dt><dd>{e.location ?? "–"} ({e.timezone})</dd>
                   <dt className="text-muted-foreground">Hired</dt><dd>{formatDate(e.hired_date)}</dd>

@@ -395,3 +395,45 @@ def test_notifications_are_private_and_can_be_marked_read(world, login):
     assert manager.mark_read(note_id)["read"] is True
     assert manager.list_notifications(unread_only=True)["unread_count"] == 0
     assert manager.mark_all_read()["marked_read"] == 0
+
+
+# ------------------------------------------------------------------ auto-approval policy
+@pytest.fixture
+def auto_approve(monkeypatch):
+    from hrms.config import get_settings
+
+    monkeypatch.setenv("LEAVE_AUTO_APPROVE", "true")
+    get_settings.cache_clear()
+
+
+def test_request_within_balance_is_approved_automatically(world, login, auto_approve):
+    login("E101")
+    day = workday(10)
+    result = leave.submit_leave_request("E101", day, day)
+    assert result["status"] == "approved" and result["auto_approved"] is True
+    assert balances()["casual"] == 19
+    with database.SessionLocal() as db:
+        row = db.get(LeaveRequest, result["request_id"])
+        assert row.approver_id is None
+        actions = [a.action for a in db.scalars(select(AuditLog).where(AuditLog.entity_id == str(row.request_id)))]
+        assert "leave_request.auto_approved" in actions
+    assert leave.get_leave_history("E101")["history"]
+
+
+def test_request_above_balance_waits_for_a_human_who_may_approve_it(world, login, auto_approve):
+    login("E101")
+    set_balances("E101", casual=1)
+    start = workday(10, 3)
+    result = leave.submit_leave_request("E101", start, start + timedelta(days=1))
+    assert result["status"] == "pending" and result["auto_approved"] is False
+    assert "exceeds" in result["message"]
+    assert balances()["casual"] == 1
+    decided = approve(login, result["request_id"])
+    assert decided["status"] == "approved" and decided["approver_id"] == "M01"
+    assert balances()["casual"] < 0  # exceptional human approval
+
+
+def test_auto_approval_can_be_switched_off(world, login):
+    login("E101")
+    day = workday(10)
+    assert leave.submit_leave_request("E101", day, day)["status"] == "pending"

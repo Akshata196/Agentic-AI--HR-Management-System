@@ -47,6 +47,17 @@ def isolated_test_database(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def manual_leave_approval_by_default(monkeypatch):
+    """Most tests exercise the human approval flow; auto-approval tests switch it on explicitly."""
+    from hrms.config import get_settings
+
+    monkeypatch.setenv("LEAVE_AUTO_APPROVE", "false")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
+
+
+@pytest.fixture(autouse=True)
 def no_user_by_default():
     """Tests start logged out; the user never leaks from one test to the next."""
     set_current_user(None)

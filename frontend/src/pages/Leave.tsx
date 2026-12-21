@@ -8,7 +8,7 @@ import { z } from "zod";
 import { Badge, Button, Card, CardTitle, EmptyState, Field, Input, Modal, PageHeader, QueryBoundary, Select, Tabs, Textarea, statusTone } from "@/components/ui";
 import { DataTable, type Column } from "@/components/ui/DataTable";
 import { api } from "@/lib/api";
-import { isHR, isManagerOrHR, useAuth } from "@/lib/auth";
+import { isHR, isManager, isManagerOrHR, useAuth } from "@/lib/auth";
 import { nameOf, useEmployees } from "@/lib/queries";
 import type { Balance, LeaveRequest } from "@/lib/types";
 import { cn, formatDate, isoDate } from "@/lib/utils";
@@ -72,7 +72,7 @@ function ApplyForm({ onDone }: { onDone: () => void }) {
         <QueryBoundary query={balance}>
           {(b) => <ul className="space-y-2">{Object.entries(b.balances).map(([k, v]) => <li key={k} className={cn("flex justify-between rounded-md px-2 py-1 text-sm capitalize", k === type && "bg-primary/10")}><span>{k}</span><span className="font-semibold">{v} days</span></li>)}</ul>}
         </QueryBoundary>
-        <p className="mt-4 text-xs text-muted-foreground">Your request goes to your manager (or HR) to approve. It stays “pending” until they decide, and nobody, including the AI, can approve their own request. If you are HR or a manager, ask someone else to decide yours.</p>
+        <p className="mt-4 text-xs text-muted-foreground">Requests within your balance are approved automatically. A request above your balance goes to your manager (or HR) and stays “pending” until a person decides. Nobody can approve their own request, so if you are HR or a manager, another approver decides yours.</p>
       </Card>
     </div>
   );
@@ -158,7 +158,7 @@ function TeamCalendar() {
   const team = useMemo(() => {
     const all = employees.data ?? [];
     if (isHR(user)) return all;
-    if (user?.role === "Manager") return all.filter((e) => e.emp_id === user.emp_id || e.manager_id === user.emp_id);
+    if (user && isManager(user)) return all.filter((e) => e.emp_id === user.emp_id || e.manager_id === user.emp_id);
     return all.filter((e) => e.emp_id === user?.emp_id);
   }, [employees.data, user]);
   const results = useQueries({ queries: team.map((e) => ({ queryKey: ["leave-requests", e.emp_id], queryFn: () => api<LeaveRequest[]>("/api/leave/requests", { params: { emp_id: e.emp_id } }) })) });

@@ -57,14 +57,13 @@ def _column(leave_type: str):
     return getattr(LeaveBalance, BALANCE_COLUMN[LeaveType(leave_type)])
 
 
-def _deduct(db: Session, emp_id: str, days: float, leave_type: str = "casual") -> None:
-    """Atomically subtract ``days``; fail if the balance is too low (no overdraw possible)."""
+def _deduct(db: Session, emp_id: str, days: float, leave_type: str = "casual", allow_overdraft: bool = False) -> None:
+    """Atomically subtract ``days``; fail if the balance is too low unless a human approved an overdraft."""
     column = _column(leave_type)
-    result = db.execute(
-        update(LeaveBalance)
-        .where(LeaveBalance.emp_id == emp_id, column >= days)
-        .values({column.key: column - days})
-    )
+    condition = [LeaveBalance.emp_id == emp_id]
+    if not allow_overdraft:
+        condition.append(column >= days)
+    result = db.execute(update(LeaveBalance).where(*condition).values({column.key: column - days}))
     if result.rowcount != 1:
         if db.get(LeaveBalance, emp_id) is None:
             raise ValidationFailed("Employee leave balance is not registered.")
@@ -294,7 +293,9 @@ class LeaveManager:
             raise ValidationFailed("The selected dates are only weekends or holidays - no leave is needed.")
         days = 0.5 if data.half_day else float(len(wanted))
         available = get_balance(balance, LeaveType(data.leave_type))
-        if days > available:
+        auto_policy = get_settings().leave_auto_approve
+        over_balance = days > available
+        if over_balance and not auto_policy:
             raise ValidationFailed(
                 f"Insufficient {data.leave_type} leave balance: requested {_fmt(days)}, available {_fmt(available)}."
             )
@@ -318,13 +319,45 @@ class LeaveManager:
         g.entity_id = str(request.request_id)
         g.audit_success(db, "leave_request.submitted",
                         {"days_requested": days, "status": "pending", "leave_type": data.leave_type})
+        warnings = team_coverage_warnings(db, request)
+
+        if auto_policy and not over_balance:
+            # Policy decision by the system (not by the AI): the request fits the balance.
+            # Team-coverage warnings stay informational and are returned and sent to the manager.
+            _deduct(db, request.emp_id, days, request.leave_type)
+            db.add_all(LeaveHistory(emp_id=request.emp_id, leave_date=d, request_id=request.request_id)
+                       for d in wanted)
+            request.status = "approved"
+            request.approver_id = None
+            request.decided_at = datetime.now(UTC)
+            g.audit_success(db, "leave_request.auto_approved",
+                            {"days_requested": days, "status": "approved", "leave_type": data.leave_type,
+                             "policy": "within balance", "coverage_warnings": warnings})
+            notify(db, [request.emp_id], "leave_decision", "Your leave was approved automatically",
+                   f"{request.start_date} to {request.end_date} ({request.leave_type}) is within your balance.",
+                   "/leave")
+            if employee.manager_id and employee.manager_id != employee.emp_id:
+                notify(db, [employee.manager_id], "leave_request", f"{employee.name} is on leave",
+                       f"{_fmt(days)} day(s) {data.leave_type}, {data.start_date} to {data.end_date} (auto-approved)."
+                       + (" " + " ".join(warnings) if warnings else ""))
+            result = _request_to_dict(request)
+            result.update(auto_approved=True, warnings=warnings,
+                          message="Approved automatically: you have enough leave balance.")
+            return result
+
         approvers = [employee.manager_id] if employee.manager_id else hr_admin_ids(db)
+        reason_for_review = "exceeds the leave balance"
         notify(db, [a for a in approvers if a != employee.emp_id], "leave_request",
                f"Leave request from {employee.name}",
-               f"{_fmt(days)} day(s) {data.leave_type} leave, {data.start_date} to {data.end_date}.",
+               f"{_fmt(days)} day(s) {data.leave_type} leave, {data.start_date} to {data.end_date}"
+               + (f" ({reason_for_review})." if auto_policy else "."),
                f"/leave/approvals/{request.request_id}")
         result = _request_to_dict(request)
-        result["warnings"] = team_coverage_warnings(db, request)
+        result["warnings"] = warnings
+        result["auto_approved"] = False
+        result["message"] = (
+            f"Sent for manager/HR approval: this request {reason_for_review}." if auto_policy
+            else "Sent for manager/HR approval.")
         return result
 
     def list_leave_requests(self, employee_id: str, status: str | None = None) -> list[dict]:
@@ -394,7 +427,8 @@ class LeaveManager:
             if existing:
                 raise ValidationFailed("Approved leave already exists for some dates.")
             amount = 0.5 if request.half_day else float(len(days))
-            _deduct(db, request.emp_id, amount, request.leave_type)
+            _deduct(db, request.emp_id, amount, request.leave_type,
+                    allow_overdraft=get_settings().leave_auto_approve)  # a human may approve beyond the balance
             request.days_requested = amount
             # History rows carry the REQUEST's own id, so history joins to requests.
             db.add_all(LeaveHistory(emp_id=request.emp_id, leave_date=d, request_id=request.request_id)

@@ -42,5 +42,7 @@ export function useAuth(): AuthState {
   return ctx;
 }
 
-export const isHR = (u: User | null) => u?.role === "HR Admin";
-export const isManagerOrHR = (u: User | null) => u?.role === "Manager" || u?.role === "HR Admin";
+// The API sends lowercase role codes: employee, manager, hr_admin.
+export const isHR = (u: User | null) => u?.role === "hr_admin";
+export const isManager = (u: User | null) => u?.role === "manager";
+export const isManagerOrHR = (u: User | null) => isManager(u) || isHR(u);

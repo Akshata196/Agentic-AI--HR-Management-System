@@ -39,6 +39,10 @@ class Settings(BaseSettings):
     leave_carry_forward_earned: int = Field(default=10, ge=0, le=365)
     # Warn when more than this share of a team is off on the same day.
     team_coverage_threshold: float = Field(default=0.30, gt=0, le=1)
+    # Policy: a request within the employee's balance (and without team-coverage warnings) is approved
+    # automatically by the system. Requests above the balance, or with warnings, wait for a human.
+    # Set false to require a manager/HR decision for every request.
+    leave_auto_approve: bool = True
     # Pending leave requests older than this are escalated to HR.
     leave_escalation_hours: int = Field(default=48, ge=1, le=720)
 
