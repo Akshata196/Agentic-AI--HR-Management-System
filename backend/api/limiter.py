@@ -19,3 +19,8 @@ limiter = Limiter(
     default_limits=[_default_limit],
     enabled=get_settings().rate_limit_enabled,
 )
+
+
+def chat_limit() -> str:
+    """The limit for the (costly) chat routes."""
+    return get_settings().rate_limit_chat

@@ -72,6 +72,7 @@ dependencies = [
     { name = "alembic" },
     { name = "apscheduler" },
     { name = "fastapi" },
+    { name = "httpx" },
     { name = "mcp", extra = ["cli"] },
     { name = "pydantic-settings" },
     { name = "pyjwt" },
@@ -85,7 +86,6 @@ dependencies = [
 
 [package.dev-dependencies]
 dev = [
-    { name = "httpx" },
     { name = "ruff" },
 ]
 
@@ -94,6 +94,7 @@ requires-dist = [
     { name = "alembic", specifier = ">=1.13" },
     { name = "apscheduler", specifier = ">=3.11.4" },
     { name = "fastapi", specifier = ">=0.168.3" },
+    { name = "httpx", specifier = ">=0.28.1" },
     { name = "mcp", extras = ["cli"], specifier = ">=1.28.1" },
     { name = "pydantic-settings", specifier = ">=2.2" },
     { name = "pyjwt", specifier = ">=2.13.0" },
@@ -106,10 +107,7 @@ requires-dist = [
 ]
 
 [package.metadata.requires-dev]
-dev = [
-    { name = "httpx", specifier = ">=0.28.1" },
-    { name = "ruff", specifier = ">=0.17.8" },
-]
+dev = [{ name = "ruff", specifier = ">=0.17.8" }]
 
 [[package]]
 name = "attrs"

@@ -89,6 +89,19 @@ class Settings(BaseSettings):
     # Optional 4th demo login: the CEO (E100), who approves the HR Director's leave.
     demo_password_ceo: SecretStr | None = None
 
+    # --- HR Assistant agent (Phase 6) ----------------------------------------
+    # Any OpenAI-compatible chat API. Free options: Google Gemini
+    # (https://generativelanguage.googleapis.com/v1beta/openai) or Groq (https://api.groq.com/openai/v1).
+    llm_base_url: str = "https://generativelanguage.googleapis.com/v1beta/openai"
+    llm_model: str = "gemini-2.0-flash"
+    llm_api_key: SecretStr | None = None
+    llm_timeout_seconds: float = Field(default=60, ge=1, le=300)
+    # Hard cap on tool calls per chat request (CLAUDE.md: max 6).
+    agent_max_tool_steps: int = Field(default=6, ge=1, le=6)
+    # How long a "please confirm" card stays valid.
+    agent_confirm_ttl_seconds: int = Field(default=600, ge=30, le=3600)
+    rate_limit_chat: str = "20/minute"
+
     @property
     def cors_origin_list(self) -> list[str]:
         """The CORS origins as a clean list (``*`` is not allowed because the API uses bearer tokens)."""

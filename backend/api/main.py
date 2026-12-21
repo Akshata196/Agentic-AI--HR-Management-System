@@ -21,6 +21,7 @@ from api.limiter import limiter
 from api.routers import (
     audit,
     auth,
+    chat,
     employees,
     leave,
     meetings,
@@ -35,7 +36,7 @@ from hrms import database
 from hrms.config import get_settings
 
 logger = logging.getLogger("atliq.api")
-VERSION = "0.4.0"
+VERSION = "0.6.0"
 
 DESCRIPTION = """
 REST API of the AtliQ HR Assist demo. **Log in** with `POST /api/auth/login`, then click *Authorize*
@@ -88,7 +89,7 @@ def create_app() -> FastAPI:
         return {"status": "ok" if db_status == "ok" else "degraded", "database": db_status, "version": VERSION}
 
     for module in (auth, employees, leave, meetings, tickets, workflows, notifications, reports, audit, outbox,
-                   policies):
+                   policies, chat):
         app.include_router(module.router)
     return app
 

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Bell, CalendarDays, ClipboardCheck, GitBranch, LayoutDashboard, LogOut, Mail, Menu, Moon, ScrollText, Sun, Ticket, Users, BarChart3, FlaskConical } from "lucide-react";
 import { useState } from "react";
 import { Link, NavLink, Outlet, useNavigate } from "react-router-dom";
+import { ChatPanel } from "@/components/chat/ChatPanel";
 import { Avatar, Badge, Button } from "@/components/ui";
 import { isHR, isManagerOrHR, useAuth } from "@/lib/auth";
 import { api } from "@/lib/api";
@@ -113,6 +114,7 @@ export function AppShell() {
             </div>
           </header>
           <main className="flex-1 p-4 md:p-8"><Outlet /></main>
+          <ChatPanel />
         </div>
       </div>
     </div>

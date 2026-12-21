@@ -87,14 +87,14 @@ Other modules:
 - [x] Frontend builds without errors; basic component tests (vitest)
 
 ## Phase 6 – HR Assistant agent (main agent)
-- [ ] LLM client using OpenAI-compatible API (works with Gemini and Groq) configured by
+- [x] LLM client using OpenAI-compatible API (works with Gemini and Groq) configured by
       `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`
-- [ ] `/api/chat` with streaming; tools = existing services, filtered by user role
-- [ ] Guard layer before every write; confirmation step for write actions
-- [ ] Max 6 tool steps per request; graceful message on 429 / free quota exhausted
-- [ ] Chat panel in UI with tool-call timeline and confirm buttons
-- [ ] Prompt-injection safety: tool results and documents treated as data
-- [ ] Tests with a fake LLM (no network in tests)
+- [x] `/api/chat` with streaming; tools = existing services, filtered by user role
+- [x] Guard layer before every write; confirmation step for write actions
+- [x] Max 6 tool steps per request; graceful message on 429 / free quota exhausted
+- [x] Chat panel in UI with tool-call timeline and confirm buttons
+- [x] Prompt-injection safety: tool results and documents treated as data
+- [x] Tests with a fake LLM (no network in tests)
 
 ## Phase 7 – Policy agent (read-only RAG)
 - [ ] 6 fictional AtliQ policy docs in `backend/policies/` (Leave, WFH, Code of Conduct,

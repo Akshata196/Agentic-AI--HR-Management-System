@@ -172,6 +172,16 @@ The LLM selects tools and determines their sequence based on the user's request 
 - Leave balance is deducted only when approval succeeds.
 - Approval and rejection decisions are recorded in the audit log.
 
+### 🗨️ HR Assistant (AI chat, Phase 6)
+A chat panel (button "Ask HR Assistant", bottom right) lets users ask in plain language. One agent, tools filtered by the
+logged-in user's role, **max 6 tool calls per request**. Reads run at once; every **write** (apply for leave, ticket, meeting,
+onboarding/offboarding) only produces a *Confirm / Cancel* card: nothing changes until the user clicks, and the normal
+guard layer (role + business rules + audit) runs at that moment. The agent has **no tool to approve or reject leave** and
+no argument that names the caller; its identity is always the JWT user. Tool results are passed to the model as untrusted data.
+
+Set up (free tier): in your own `.env` set `LLM_API_KEY` (Google Gemini or Groq key; see `.env.example` for `LLM_BASE_URL` / `LLM_MODEL`).
+API: `GET /api/chat/status`, `POST /api/chat` (server-sent events), `POST /api/chat/confirm`. Tests use a fake LLM, so no key is needed to run them.
+
 ### 🔐 8. Authorization and Security
 
 - Three roles (`employee`, `manager`, `hr_admin`) enforced by one guard layer (`backend/hrms/guard.py`).

@@ -259,3 +259,37 @@ npm run build
 - Tests: backend 199 passed, frontend 21 passed.
 - **Correction:** the CEO's ID is **E100**, not E009. E009 had already been taken by a failed onboarding (new IDs are generated in
   sequence), so the seed skipped creating Priya. Sign in as `E100` after running `uv run python -m hrms.seed` again.
+
+
+## Phase 6 – HR Assistant agent (2026-12-21)
+**What changed**
+- New `backend/agent/` package: `llm.py` (OpenAI-compatible client for Gemini/Groq via `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`;
+  friendly errors for missing key, 401, 429 quota, timeouts), `tools.py` (role-filtered tools calling the same services as the API/MCP),
+  `agent.py` (loop, max 6 tool steps, untrusted-data wrapping), `confirm.py` (signed, single-use, 10-minute confirmation tokens).
+- API: `GET /api/chat/status`, `POST /api/chat` (server-sent events: `tool_call`, `tool_result`, `confirmation_required`, `message`, `error`, `done`),
+  `POST /api/chat/confirm`. Rate limited (`RATE_LIMIT_CHAT`, 20/min).
+- Safety: no tool approves/rejects leave; tool arguments forbid unknown fields and have no caller/approver fields ("my" is always the JWT user);
+  write tools never run in the chat call, they return a confirmation card and run only on `/confirm` by the same user, through the guard layer
+  (role + rules + audit, with the token id as idempotency key); tool results are wrapped as untrusted data; denied tool attempts and
+  proposed/confirmed/declined actions are audited (`agent.*`).
+- UI: chat panel with tool-call timeline and Confirm/Cancel buttons; open pages refresh after a confirmed action.
+- `httpx` moved from dev to normal dependencies (the LLM client uses it).
+- Note: the SSE stream carries the agent's events (timeline, confirmation, final answer); the model call itself is not token-streamed.
+
+**Results:** backend `uv run pytest -q` -> 221 passed (22 new, fake LLM, no network); `uv run ruff check .` -> clean;
+frontend `npm test` -> 27 passed; `npm run build` -> OK.
+
+**How to run (PowerShell)**
+```powershell
+# backend/ : add LLM_API_KEY (and optionally LLM_BASE_URL / LLM_MODEL) to your .env, then
+uv sync
+uv run uvicorn api.main:app --reload --port 8000
+# frontend/
+npm run dev      # sign in, click "Ask HR Assistant" (bottom right)
+```
+**Manual steps for you**
+- Create a free key (Gemini: aistudio.google.com/apikey, or Groq: console.groq.com) and put `LLM_API_KEY=...` in `.env`
+  (for Groq also set `LLM_BASE_URL=https://api.groq.com/openai/v1` and `LLM_MODEL=llama-3.3-70b-versatile`). Restart the API.
+- I could not try it against a real model (no key available to me), so please test a few prompts, e.g. "What is my leave balance?",
+  "Raise a ticket for a new mouse" (confirm card), "Approve Evan's leave" (it must refuse). Model names change; if Gemini answers 404, check `LLM_MODEL`.
+- The "used confirmation" list is in memory (fine for one API process; multiple workers would need a shared store, Phase 9).
