@@ -42,3 +42,15 @@ describe("Login page", () => {
     expect(screen.getByRole("note")).toHaveTextContent("Demo – data resets");
   });
 });
+
+describe("onboarding form rules", () => {
+  const base = { name: "New Hire", email: "", title: "", department: "", manager_id: "", intro_meeting_at: "" };
+  it("only accepts company e-mail addresses", () => {
+    expect(onboardSchema.safeParse({ ...base, email: "x@gmail.com" }).success).toBe(false);
+    expect(onboardSchema.safeParse({ ...base, email: "new.hire@atliq.com" }).success).toBe(true);
+  });
+  it("needs a manager for the intro meeting", () => {
+    expect(onboardSchema.safeParse({ ...base, intro_meeting_at: "2026-03-02T10:00" }).success).toBe(false);
+    expect(onboardSchema.safeParse({ ...base, manager_id: "E003", intro_meeting_at: "2026-03-02T10:00" }).success).toBe(true);
+  });
+});

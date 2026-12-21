@@ -437,3 +437,17 @@ def test_auto_approval_can_be_switched_off(world, login):
     login("E101")
     day = workday(10)
     assert leave.submit_leave_request("E101", day, day)["status"] == "pending"
+
+
+def test_over_balance_request_without_any_approver_is_refused_clearly(world, login, auto_approve):
+    with database.SessionLocal() as db:
+        from hrms.models import Employee
+        db.get(Employee, "E101").manager_id = None
+        for e in db.scalars(select(Employee).where(Employee.role == "hr_admin")).all():
+            e.role = "employee"
+        db.commit()
+    login("E101")
+    set_balances("E101", casual=1)
+    start = workday(10, 3)
+    with pytest.raises(ValidationFailed, match="nobody who can approve"):
+        leave.submit_leave_request("E101", start, start + timedelta(days=1))

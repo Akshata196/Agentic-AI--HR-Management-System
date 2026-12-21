@@ -244,3 +244,16 @@ npm run build
 - Kanban: drag-and-drop for HR. Onboarding button also on the Employees page.
 - Tests: backend 198 passed (tests default to manual approval; 3 new tests cover the policy), frontend 19 passed.
 - **You must:** restart the backend (new setting defaults to true; add `LEAVE_AUTO_APPROVE=false` to `.env` to disable).
+
+### Phase 5 follow-up 2 (2026-12-21)
+- **Onboarding form** now has Manager and Intro meeting fields (the "manager email" and "intro meeting" steps were skipped because
+  the form never sent them) and checks that the e-mail ends with `@atliq.com`.
+- **Inactive people hidden:** failed/rolled-back onboardings and offboarded employees are kept in the database (audit trail,
+  no data deleted) with status `inactive`, but the org chart, directory (tick "Show inactive" to see them) and team calendar
+  no longer show them. Reports already excluded them and now refresh right after a workflow.
+- **Who approves HR?** Seed adds fictional CEO **Priya Nair (E009, manager)** as manager of the HR Director (E001) and the Head
+  of Sales (E002). Sarah's requests go to Priya; Priya's go to HR (Sarah). If someone has no manager and there is no other HR,
+  an over-balance request is refused with a clear message instead of staying pending forever.
+- **You must:** (1) add `DEMO_PASSWORD_CEO=...` to backend `.env` (and optionally `VITE_DEMO_PASSWORD_CEO` to `frontend/.env.local`);
+  (2) run `uv run python -m hrms.seed` in `backend/` once (adds Priya, sets the managers, creates her login); (3) restart the API.
+- Tests: backend 199 passed, frontend 21 passed.

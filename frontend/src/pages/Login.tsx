@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { ShieldCheck, User, UserCog } from "lucide-react";
+import { Crown, ShieldCheck, User, UserCog } from "lucide-react";
 import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Navigate, useNavigate } from "react-router-dom";
@@ -18,6 +18,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 const DEMO = [
   { id: "E001", label: "HR Admin", icon: ShieldCheck, password: import.meta.env.VITE_DEMO_PASSWORD_HR ?? "" },
   { id: "E003", label: "Manager", icon: UserCog, password: import.meta.env.VITE_DEMO_PASSWORD_MANAGER ?? "" },
+  { id: "E009", label: "CEO", icon: Crown, password: import.meta.env.VITE_DEMO_PASSWORD_CEO ?? "" },
   { id: "E004", label: "Employee", icon: User, password: import.meta.env.VITE_DEMO_PASSWORD_EMPLOYEE ?? "" },
 ];
 
@@ -69,7 +70,7 @@ export default function Login() {
           </form>
           <div>
             <p className="mb-2 text-center text-xs uppercase tracking-wide text-muted-foreground">Or try a demo role</p>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
               {DEMO.map((d) => (
                 <Button key={d.id} variant="outline" disabled={busy} onClick={() => demo(d)} className="h-auto flex-col py-3">
                   <d.icon className="h-5 w-5" aria-hidden />{d.label}

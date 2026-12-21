@@ -24,7 +24,9 @@ from hrms.schemas import MeetingBase, TicketCreate
 SEED = 42
 
 #: Demo roles (fictional people). Everyone else is a plain employee.
-SEED_ROLES = {"E001": Role.HR_ADMIN, "E002": Role.MANAGER, "E003": Role.MANAGER, "E006": Role.MANAGER}
+SEED_ROLES = {
+    "E001": Role.HR_ADMIN, "E009": Role.MANAGER, "E002": Role.MANAGER, "E003": Role.MANAGER, "E006": Role.MANAGER,
+}
 
 #: Fictional org structure: (department, title, location, timezone) per employee.
 SEED_PROFILES = {
@@ -36,6 +38,7 @@ SEED_PROFILES = {
     "E006": ("Sales", "Sales Manager", "New York", "America/New_York"),
     "E007": ("Sales", "Account Executive", "New York", "America/New_York"),
     "E008": ("Sales", "Sales Associate", "Remote", "UTC"),
+    "E009": ("Executive", "CEO", "Mumbai", "Asia/Kolkata"),
 }
 #: Fictional company holidays (month, day, name), created for this and next year.
 SEED_HOLIDAYS = [(1, 1, "New Year's Day"), (5, 1, "Labour Day"), (9, 9, "Founders' Day"), (12, 25, "Year-End Holiday")]
@@ -54,7 +57,8 @@ def _seed_profiles_and_holidays() -> None:
             if employee is not None and employee.department_id is None:
                 employee.department_id = by_name[dept].dept_id
                 employee.title, employee.location, employee.timezone = title, location, tz
-        for name, head in (("Human Resources", "E001"), ("Engineering", "E003"), ("Sales", "E002")):
+        heads = (("Human Resources", "E001"), ("Engineering", "E003"), ("Sales", "E002"), ("Executive", "E009"))
+        for name, head in heads:
             if by_name[name].head_id is None and db.get(Employee, head) is not None:
                 by_name[name].head_id = head
         year = date.today().year
@@ -71,6 +75,7 @@ DEMO_ACCOUNTS = (
     ("E001", "demo_password_hr"),        # HR Admin
     ("E003", "demo_password_manager"),   # Manager (David Wilson, has reports)
     ("E004", "demo_password_employee"),  # Employee (Tony Sharma)
+    ("E009", "demo_password_ceo"),       # CEO (Priya Nair): approves the HR Director's leave
 )
 
 
@@ -121,6 +126,8 @@ def _seed(employee_manager, leave_manager, meeting_manager, ticket_manager):
          "email": "carlos.mendez@atliq.com"},
         {"emp_id": "E008", "name": "Lisa Wong", "manager_id": "E006",
          "email": "lisa.wong@atliq.com"},
+        {"emp_id": "E009", "name": "Priya Nair", "manager_id": None,
+         "email": "priya.nair@atliq.com"},
     ]
 
     # 1. Employees: create only missing employees.
@@ -136,6 +143,11 @@ def _seed(employee_manager, leave_manager, meeting_manager, ticket_manager):
             employee = db.get(Employee, emp_id)
             if employee is not None and employee.role != role.value:
                 employee.role = role.value
+        # The CEO is the approver of the HR Director's and the Head of Sales' leave (only fills a missing manager).
+        for emp_id in ("E001", "E002"):
+            employee = db.get(Employee, emp_id)
+            if employee is not None and employee.manager_id is None and db.get(Employee, "E009") is not None:
+                employee.manager_id = "E009"
         db.commit()
 
     _seed_profiles_and_holidays()

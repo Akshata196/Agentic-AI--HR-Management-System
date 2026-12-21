@@ -30,7 +30,7 @@ def test_seed_is_idempotent_and_fictional():
     first = seed_services(*args)
     second = seed_services(*args)
     assert first == second
-    assert first["employees"] == 8
+    assert first["employees"] == 9
     with database_module.SessionLocal() as db:
         names = db.scalars(select(Employee.name)).all()
     assert not any("akshata" in n.lower() for n in names)

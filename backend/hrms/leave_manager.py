@@ -295,6 +295,13 @@ class LeaveManager:
         available = get_balance(balance, LeaveType(data.leave_type))
         auto_policy = get_settings().leave_auto_approve
         over_balance = days > available
+        if over_balance and auto_policy:
+            manager = db.get(Employee, employee.manager_id) if employee.manager_id else None
+            others = [a for a in hr_admin_ids(db) if a != employee.emp_id]
+            if not ((manager and manager.status != "inactive") or others):
+                raise ValidationFailed(
+                    "This request exceeds your balance and there is nobody who can approve it "
+                    "(no active manager and no other HR admin). Ask HR to assign you a manager.")
         if over_balance and not auto_policy:
             raise ValidationFailed(
                 f"Insufficient {data.leave_type} leave balance: requested {_fmt(days)}, available {_fmt(available)}."

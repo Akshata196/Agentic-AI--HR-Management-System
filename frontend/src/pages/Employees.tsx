@@ -20,7 +20,8 @@ function OrgNode({ emp, byManager }: { emp: Employee; byManager: Map<string, Emp
   );
 }
 
-export function OrgChart({ employees }: { employees: Employee[] }) {
+export function OrgChart({ employees: all }: { employees: Employee[] }) {
+  const employees = all.filter((e) => e.status !== "inactive"); // offboarded / rolled-back people are not in the org
   const ids = new Set(employees.map((e) => e.emp_id));
   const byManager = new Map<string, Employee[]>();
   for (const e of employees) if (e.manager_id && ids.has(e.manager_id)) byManager.set(e.manager_id, [...(byManager.get(e.manager_id) ?? []), e]);
@@ -35,10 +36,11 @@ export default function Employees() {
   const [view, setView] = useState<"table" | "org">("table");
   const [search, setSearch] = useState("");
   const [dept, setDept] = useState("");
+  const [showInactive, setShowInactive] = useState(false);
 
   const departments = useMemo(() => [...new Set((query.data ?? []).map((e) => e.department).filter(Boolean))] as string[], [query.data]);
   const filtered = useMemo(() => (query.data ?? []).filter((e) =>
-    (!dept || e.department === dept) && `${e.name} ${e.emp_id} ${e.title ?? ""} ${e.email ?? ""}`.toLowerCase().includes(search.toLowerCase())), [query.data, search, dept]);
+    (showInactive || e.status !== "inactive") && (!dept || e.department === dept) && `${e.name} ${e.emp_id} ${e.title ?? ""} ${e.email ?? ""}`.toLowerCase().includes(search.toLowerCase())), [query.data, search, dept, showInactive]);
 
   const columns: Column<Employee>[] = [
     { key: "name", header: "Name", sortValue: (e) => e.name, render: (e) => <span className="flex items-center gap-2"><Avatar name={e.name} className="h-7 w-7" /><span className="font-medium">{e.name}</span></span> },
@@ -58,6 +60,7 @@ export default function Employees() {
         {view === "table" && (
           <div className="flex gap-2">
             <Input placeholder="Search name, ID, title…" aria-label="Search employees" value={search} onChange={(e) => setSearch(e.target.value)} className="w-64" />
+            <label className="flex items-center gap-1 text-sm text-muted-foreground"><input type="checkbox" checked={showInactive} onChange={(e) => setShowInactive(e.target.checked)} />Show inactive</label>
             <Select aria-label="Filter by department" value={dept} onChange={(e) => setDept(e.target.value)} className="w-44"><option value="">All departments</option>{departments.map((d) => <option key={d}>{d}</option>)}</Select>
           </div>
         )}

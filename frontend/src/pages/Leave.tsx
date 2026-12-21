@@ -156,7 +156,7 @@ function TeamCalendar() {
   const employees = useEmployees();
   const [month, setMonth] = useState(() => { const d = new Date(); return new Date(d.getFullYear(), d.getMonth(), 1); });
   const team = useMemo(() => {
-    const all = employees.data ?? [];
+    const all = (employees.data ?? []).filter((e) => e.status !== "inactive");
     if (isHR(user)) return all;
     if (user && isManager(user)) return all.filter((e) => e.emp_id === user.emp_id || e.manager_id === user.emp_id);
     return all.filter((e) => e.emp_id === user?.emp_id);

@@ -15,10 +15,12 @@ import { formatDateTime } from "@/lib/utils";
 
 export const onboardSchema = z.object({
   name: z.string().trim().min(1, "Enter the new hire's name").max(100),
-  email: z.string().trim().email("Enter a valid e-mail").or(z.literal("")),
+  email: z.string().trim().email("Enter a valid e-mail").refine((v) => v.toLowerCase().endsWith("@atliq.com"), "Use a company address ending in @atliq.com").or(z.literal("")),
   title: z.string().max(100),
   department: z.string().max(100),
-});
+  manager_id: z.string().optional(),
+  intro_meeting_at: z.string().optional(),
+}).refine((v) => !v.intro_meeting_at || !!v.manager_id, { path: ["manager_id"], message: "Choose a manager to hold the intro meeting" });
 type OnboardForm = z.infer<typeof onboardSchema>;
 
 function StepIcon({ status }: { status: string }) {
@@ -61,17 +63,17 @@ export default function Workflows() {
   const [onboardOpen, setOnboardOpen] = useState(params.get("new") === "1" && isHR(user));
   const [offId, setOffId] = useState("");
   const query = useQuery({ queryKey: ["workflows"], queryFn: () => api<WorkflowRun[]>("/api/workflows"), refetchInterval: 15_000 });
-  const form = useForm<OnboardForm>({ resolver: zodResolver(onboardSchema), defaultValues: { name: "", email: "", title: "", department: "" } });
+  const form = useForm<OnboardForm>({ resolver: zodResolver(onboardSchema), defaultValues: { name: "", email: "", title: "", department: "", manager_id: "", intro_meeting_at: "" } });
   const errors = form.formState.errors;
 
   const onboard = useMutation({
-    mutationFn: (v: OnboardForm) => api<WorkflowRun>("/api/workflows/onboarding", { method: "POST", body: { ...v, email: v.email || null, title: v.title || null, department: v.department || null } }),
-    onSuccess: (run) => { toast[run.status === "completed" ? "success" : "error"](`Onboarding ${run.status}.`); setOnboardOpen(false); form.reset(); setSelected(run.run_id); void qc.invalidateQueries({ queryKey: ["workflows"] }); void qc.invalidateQueries({ queryKey: ["employees"] }); },
+    mutationFn: (v: OnboardForm) => api<WorkflowRun>("/api/workflows/onboarding", { method: "POST", body: { name: v.name, email: v.email || null, title: v.title || null, department: v.department || null, manager_id: v.manager_id || null, intro_meeting_at: v.intro_meeting_at ? `${v.intro_meeting_at}:00` : null } }),
+    onSuccess: (run) => { toast[run.status === "completed" ? "success" : "error"](`Onboarding ${run.status}.`); setOnboardOpen(false); form.reset(); setSelected(run.run_id); void qc.invalidateQueries({ queryKey: ["workflows"] }); void qc.invalidateQueries({ queryKey: ["employees"] }); void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("r-") }); void qc.invalidateQueries({ queryKey: ["tickets"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
   const offboard = useMutation({
     mutationFn: () => api<WorkflowRun>("/api/workflows/offboarding", { method: "POST", body: { emp_id: offId } }),
-    onSuccess: (run) => { toast[run.status === "completed" ? "success" : "error"](`Offboarding ${run.status}.`); setSelected(run.run_id); void qc.invalidateQueries({ queryKey: ["workflows"] }); void qc.invalidateQueries({ queryKey: ["employees"] }); },
+    onSuccess: (run) => { toast[run.status === "completed" ? "success" : "error"](`Offboarding ${run.status}.`); setSelected(run.run_id); void qc.invalidateQueries({ queryKey: ["workflows"] }); void qc.invalidateQueries({ queryKey: ["employees"] }); void qc.invalidateQueries({ predicate: (q) => String(q.queryKey[0]).startsWith("r-") }); void qc.invalidateQueries({ queryKey: ["tickets"] }); },
     onError: (e: Error) => toast.error(e.message),
   });
 
@@ -113,8 +115,10 @@ export default function Workflows() {
       <Modal open={onboardOpen} title="Start onboarding" onClose={() => setOnboardOpen(false)}>
         <form className="space-y-3" noValidate onSubmit={form.handleSubmit((v) => onboard.mutate(v))}>
           <Field label="Name" error={errors.name?.message}><Input {...form.register("name")} /></Field>
-          <Field label="E-mail" error={errors.email?.message}><Input type="email" {...form.register("email")} /></Field>
+          <Field label="E-mail" error={errors.email?.message} hint="Must end with @atliq.com. Without an e-mail the welcome e-mail step is skipped."><Input type="email" {...form.register("email")} /></Field>
           <div className="grid grid-cols-2 gap-2"><Field label="Title"><Input {...form.register("title")} /></Field><Field label="Department"><Input {...form.register("department")} /></Field></div>
+          <Field label="Manager" error={errors.manager_id?.message} hint="Without a manager the manager e-mail and intro meeting steps are skipped."><Select {...form.register("manager_id")}><option value="">No manager</option>{(employees.data ?? []).filter((e) => e.status === "active").map((e) => <option key={e.emp_id} value={e.emp_id}>{e.name} ({e.title ?? e.emp_id})</option>)}</Select></Field>
+          <Field label="Intro meeting (optional, UTC)" hint="Held by the manager with the new hire."><Input type="datetime-local" {...form.register("intro_meeting_at")} /></Field>
           <div className="flex justify-end gap-2"><Button type="button" variant="outline" onClick={() => setOnboardOpen(false)}>Cancel</Button><Button type="submit" loading={onboard.isPending}>Start</Button></div>
         </form>
       </Modal>
