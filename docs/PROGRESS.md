@@ -251,9 +251,11 @@ npm run build
 - **Inactive people hidden:** failed/rolled-back onboardings and offboarded employees are kept in the database (audit trail,
   no data deleted) with status `inactive`, but the org chart, directory (tick "Show inactive" to see them) and team calendar
   no longer show them. Reports already excluded them and now refresh right after a workflow.
-- **Who approves HR?** Seed adds fictional CEO **Priya Nair (E009, manager)** as manager of the HR Director (E001) and the Head
+- **Who approves HR?** Seed adds fictional CEO **Priya Nair (E100, manager)** as manager of the HR Director (E001) and the Head
   of Sales (E002). Sarah's requests go to Priya; Priya's go to HR (Sarah). If someone has no manager and there is no other HR,
   an over-balance request is refused with a clear message instead of staying pending forever.
 - **You must:** (1) add `DEMO_PASSWORD_CEO=...` to backend `.env` (and optionally `VITE_DEMO_PASSWORD_CEO` to `frontend/.env.local`);
   (2) run `uv run python -m hrms.seed` in `backend/` once (adds Priya, sets the managers, creates her login); (3) restart the API.
 - Tests: backend 199 passed, frontend 21 passed.
+- **Correction:** the CEO's ID is **E100**, not E009. E009 had already been taken by a failed onboarding (new IDs are generated in
+  sequence), so the seed skipped creating Priya. Sign in as `E100` after running `uv run python -m hrms.seed` again.

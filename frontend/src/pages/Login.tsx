@@ -18,7 +18,7 @@ type LoginForm = z.infer<typeof loginSchema>;
 const DEMO = [
   { id: "E001", label: "HR Admin", icon: ShieldCheck, password: import.meta.env.VITE_DEMO_PASSWORD_HR ?? "" },
   { id: "E003", label: "Manager", icon: UserCog, password: import.meta.env.VITE_DEMO_PASSWORD_MANAGER ?? "" },
-  { id: "E009", label: "CEO", icon: Crown, password: import.meta.env.VITE_DEMO_PASSWORD_CEO ?? "" },
+  { id: "E100", label: "CEO", icon: Crown, password: import.meta.env.VITE_DEMO_PASSWORD_CEO ?? "" },
   { id: "E004", label: "Employee", icon: User, password: import.meta.env.VITE_DEMO_PASSWORD_EMPLOYEE ?? "" },
 ];
 

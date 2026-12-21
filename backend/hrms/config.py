@@ -86,7 +86,7 @@ class Settings(BaseSettings):
     demo_password_hr: SecretStr | None = None
     demo_password_manager: SecretStr | None = None
     demo_password_employee: SecretStr | None = None
-    # Optional 4th demo login: the CEO (E009), who approves the HR Director's leave.
+    # Optional 4th demo login: the CEO (E100), who approves the HR Director's leave.
     demo_password_ceo: SecretStr | None = None
 
     @property
