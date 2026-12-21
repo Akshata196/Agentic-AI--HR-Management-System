@@ -77,7 +77,7 @@ The application separates the LLM interface from deterministic business logic. T
 - Integrate Claude Desktop with Python applications using MCP.
 - Provide modular employee, leave, meeting, ticket, and email functionality.
 - Introduce human approval for leave decisions.
-- Restrict leave decisions through a configurable approver allowlist.
+- Restrict leave decisions to the requester's manager or HR, based on the logged-in user's role.
 - Record important leave-request events for traceability.
 - Improve meeting scheduling with multiple attendees and conflict validation.
 - Support automated testing and application observability.
@@ -99,7 +99,7 @@ The application separates the LLM interface from deterministic business logic. T
 
 - Welcome-email functionality.
 - Manager notification support.
-- Gmail SMTP integration.
+- `EMAIL_MODE=outbox` (default) saves every message to the `email_outbox` table; `EMAIL_MODE=smtp` sends via Gmail SMTP with retries and clear error messages.
 - HTML email support.
 - File attachment support where implemented.
 - Environment-based email configuration.
@@ -154,24 +154,27 @@ The LLM selects tools and determines their sequence based on the user's request 
 
 - Leave requests begin in a pending state.
 - Pending requests can be retrieved for review.
-- An authorized approver must explicitly approve or reject a request.
+- The requester's manager (or HR) must explicitly approve or reject a request; nobody can decide their own.
 - Leave balance is deducted only when approval succeeds.
 - Approval and rejection decisions are recorded in the audit log.
 
 ### 🔐 8. Authorization and Security
 
-- Configurable approver allowlist through `HR_APPROVER_IDS`.
-- Unauthorized leave-decision attempts are rejected.
+- Three roles (`employee`, `manager`, `hr_admin`) enforced by one guard layer (`backend/hrms/guard.py`).
+- The caller's identity and role come from the authenticated user (`hrms/context.py`), never from tool arguments.
+- Denied and failed attempts are written to the audit log, not only successes.
+- Create actions accept an `idempotency_key`, so retries cannot create duplicates.
 - Credentials are configured through environment variables.
 - Local database files, logs, and `.env` are excluded through `.gitignore`.
 - The legacy direct-leave MCP wrapper is disabled in the upgraded version.
 
-The allowlist protects the leave-decision tool. Production use would require stronger identity verification and authorization coverage across all sensitive operations.
+Until the Phase 4 login (JWT) exists, the MCP server acts as the single employee named in `MCP_ACTING_USER`.
 
 ### 📋 9. Audit Logging and Observability
 
 - Record leave-request submission events.
 - Record approval and rejection events.
+- Record denied (`outcome=denied`) and failed (`outcome=failed`) attempts, with the reason.
 - Capture actor, action, entity, timestamp, and details.
 - Retrieve audit records through the audit manager.
 - Use application logging and observation wrappers to assist debugging.
@@ -470,19 +473,25 @@ The upgraded implementation separates submission from the decision to approve or
 
 | State | Meaning |
 |---|---|
-| `pending` | Awaiting an authorized decision |
-| `approved` | Approved by an authorized approver |
-| `rejected` | Rejected by an authorized approver |
+| `pending` | Awaiting a decision by the requester's manager or HR |
+| `approved` | Approved by the logged-in manager/HR user (balance deducted atomically) |
+| `rejected` | Rejected by the logged-in manager/HR user |
 
-### Authorization Configuration
+### Who may decide
 
-Configure the allowlisted approver IDs in the local `.env` file:
+There is no `approver_id` argument any more. The approver is the **authenticated user**:
+
+| Caller | May decide |
+|---|---|
+| Employee | nothing |
+| Manager | requests of their direct reports (never their own) |
+| HR admin | any request except their own |
+
+For the MCP server, set the acting user in `.env` (role is read from the database):
 
 ```dotenv
-HR_APPROVER_IDS=E001
+MCP_ACTING_USER=E003
 ```
-
-The server checks this configuration before invoking the leave manager's decision method.
 
 ### Verified Example
 
@@ -512,7 +521,8 @@ CB_EMAIL_PWD=your-gmail-app-password
 LOG_LEVEL=INFO
 HR_ALLOWED_EMAIL_DOMAIN=atliq.com
 DATABASE_URL=sqlite:///./atliq_hr.db
-HR_APPROVER_IDS=E001
+MCP_ACTING_USER=E001
+EMAIL_MODE=outbox
 ```
 
 Values above are placeholders. Use appropriate local settings.
@@ -522,12 +532,12 @@ Values above are placeholders. Use appropriate local settings.
 - Never commit `.env`.
 - Never hardcode real passwords or API keys.
 - Keep local database files out of Git.
-- Configure approver IDs deliberately.
+- Roles and ownership are checked in the service layer for every read and write.
 - Validate employee IDs and request inputs.
 - Enforce authorization at the server entry point and any other exposed operation.
 - Avoid treating a caller-supplied employee ID as proof of identity.
 
-The current allowlist is an application-level control, not a complete enterprise identity or role-based access-control system.
+Role checks live in `backend/hrms/guard.py`. Real login (JWT) arrives in Phase 4; until then the MCP server acts as one configured user.
 
 ---
 
@@ -571,7 +581,7 @@ Run this from the repository root (a `.env` in `backend/` also works). Edit `.en
 The schema is managed by Alembic. From `backend/`:
 
 ```powershell
-uv run alembic upgrade head      # create / upgrade tables
+uv run alembic upgrade head      # create / upgrade tables (Phase 2 adds roles, outbox, idempotency)
 uv run python -m hrms.seed       # optional: fictional demo data (idempotent)
 ```
 
@@ -638,8 +648,8 @@ The test suite previously passed with **28 tests** after the multi-attendee meet
 ### Manually Verified Scenarios
 
 - Leave request submission creates a pending request.
-- Unauthorized approver E002 is rejected.
-- Authorized approver E001 can approve a pending request.
+- An employee, a manager of another team, and the requester themselves cannot approve a request.
+- The requester's manager (or HR) can approve it; the audit log records who.
 - Leave balance changes only after approval in the tested workflow.
 - Submission and approval audit events are recorded.
 - A shared meeting supports multiple attendees.
@@ -689,15 +699,13 @@ Audit logging provides traceability for recorded events but is not tamper-proof 
 
 Potential future improvements include:
 
-1. Automated HITL security regression tests.
-2. Consistent request-to-history identifiers.
-3. Stronger approver identity verification.
-4. Broader authorization for sensitive operations.
-5. Improved concurrency and transaction tests.
-6. Audit coverage for denied and failed authorization attempts.
-7. Idempotency controls for retried operations.
-8. More robust email error handling and retry behavior.
-9. Database migration and backup procedures.
+1. Real login with JWT (Phase 4) instead of the configured MCP user.
+2. Leave types, holidays, accrual and cancellation (Phase 3).
+3. Backup procedures for the database.
+
+Done in Phase 2: HITL security regression tests, consistent request/history IDs, role-based
+authorization, concurrency and transaction tests, audit of denied/failed attempts, idempotency
+keys, e-mail outbox/SMTP modes with retries, and input validation.
 10. Production deployment hardening, monitoring, and secrets management.
 
 The current version is a local development project and requires further security and operational hardening before production use.

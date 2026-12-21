@@ -2,6 +2,7 @@
 from datetime import UTC, date, datetime
 
 from sqlalchemy import (
+    Boolean,
     Date,
     DateTime,
     ForeignKey,
@@ -33,6 +34,9 @@ class Employee(Base):
     )
     hired_date: Mapped[date] = mapped_column(
         Date, default=date.today, nullable=False
+    )
+    role: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="employee", server_default="employee"
     )
 
     manager: Mapped["Employee | None"] = relationship(
@@ -231,3 +235,48 @@ class AuditLog(Base):
     details: Mapped[str] = mapped_column(
         Text, nullable=False, default="{}"
     )
+    # success | denied (guard refused) | failed (business rule / error)
+    outcome: Mapped[str] = mapped_column(
+        String(10), nullable=False, default="success", server_default="success"
+    )
+
+
+class IdempotencyKey(Base):
+    """Remembers the result of a create action so a retry returns it instead of duplicating."""
+
+    __tablename__ = "idempotency_keys"
+    __table_args__ = (
+        UniqueConstraint("actor_id", "action", "key", name="uq_idempotency_actor_action_key"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    actor_id: Mapped[str] = mapped_column(String(20), nullable=False)
+    action: Mapped[str] = mapped_column(String(50), nullable=False)
+    key: Mapped[str] = mapped_column(String(100), nullable=False)
+    request_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    response: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+
+
+class EmailOutbox(Base):
+    """Every e-mail the system sends or would send (shown in the UI in outbox mode)."""
+
+    __tablename__ = "email_outbox"
+
+    id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
+    to_emails: Mapped[str] = mapped_column(Text, nullable=False)  # JSON list
+    subject: Mapped[str] = mapped_column(String(250), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    is_html: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    mode: Mapped[str] = mapped_column(String(10), nullable=False)  # outbox | smtp
+    # stored (outbox mode) | pending | sent | failed (smtp mode)
+    status: Mapped[str] = mapped_column(String(10), nullable=False, index=True)
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_by: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, default=utc_now
+    )
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

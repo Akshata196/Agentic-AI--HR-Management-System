@@ -1,9 +1,10 @@
 
+import functools
 from datetime import date, datetime
 
 from mcp.server.fastmcp import FastMCP
+from pydantic import ValidationError
 
-from emails import EmailSender
 from hrms import (
     EmployeeCreate,
     EmployeeManager,
@@ -17,7 +18,11 @@ from hrms import (
 )
 from hrms.audit_manager import AuditManager
 from hrms.config import get_settings
-from hrms.database import init_db
+from hrms.context import CurrentUser, Role, set_process_default_user
+from hrms.database import SessionLocal, init_db
+from hrms.email_service import EmailService
+from hrms.errors import AuthenticationError, format_validation_error
+from hrms.models import Employee
 from hrms.seed import seed_services
 from observability import observed
 
@@ -41,38 +46,76 @@ seed_services(
     ticket_manager,
 )
 
-# Configure email delivery. Actual credentials are required to send email.
-emailer = EmailSender(
-    smtp_server="smtp.gmail.com",
-    port=587,
-    username=settings.cb_email,
-    password=settings.cb_email_pwd,
-    use_tls=True,
-)
+email_service = EmailService()
+
+
+def _login_acting_user() -> None:
+    """Identify the caller of this stdio session from MCP_ACTING_USER (role from the database).
+
+    Identity is fixed for the whole process; tool arguments can never change it.
+    """
+    emp_id = settings.mcp_acting_user
+    if not emp_id:
+        return
+    with SessionLocal() as db:
+        employee = db.get(Employee, emp_id)
+    if employee is None:
+        raise SystemExit(f"MCP_ACTING_USER={emp_id!r} is not an employee in the database.")
+    set_process_default_user(CurrentUser(employee.emp_id, Role(employee.role)))
+
+
+_login_acting_user()
+
+
+def friendly_errors(func):
+    """Turn validation/auth problems into short, readable tool errors."""
+
+    @functools.wraps(func)
+    def wrapper(*args, **kwargs):
+        try:
+            return func(*args, **kwargs)
+        except ValidationError as exc:
+            raise ValueError(format_validation_error(exc)) from None
+        except AuthenticationError:
+            raise ValueError(
+                "No logged-in user. Set MCP_ACTING_USER (for example E001) in your .env file "
+                "and restart the MCP server."
+            ) from None
+
+    return wrapper
+
+
+def hr_tool():
+    """Register a tool with logging and friendly errors."""
+
+    def decorate(func):
+        return mcp.tool()(observed()(friendly_errors(func)))
+
+    return decorate
+
 
 mcp = FastMCP("hr-assist")
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def add_employee(
     emp_name: str,
     manager_id: str | None = None,
     email: str | None = None,
+    idempotency_key: str | None = None,
 ) -> str:
-    """Add an employee to the HRMS system."""
+    """Add an employee (HR only). Pass the same idempotency_key when retrying to avoid duplicates."""
     emp = EmployeeCreate(
         emp_id=employee_manager.get_next_emp_id(),
         name=emp_name,
         manager_id=manager_id,
         email=email,
     )
-    employee_manager.add_employee(emp)
-    return f"Employee {emp_name} added successfully."
+    created = employee_manager.add_employee(emp, idempotency_key=idempotency_key)
+    return f"Employee {created['name']} ({created['emp_id']}) added successfully."
 
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def get_employee_details(name: str) -> dict:
 
     """Get employee details by exact employee name."""
@@ -92,66 +135,34 @@ def get_employee_details(name: str) -> dict:
     return employee_manager.get_employee_details(matches[0])
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def send_email(
     to_emails: list[str],
     subject: str,
     body: str,
     html: bool = False,
+    idempotency_key: str | None = None,
 ) -> dict:
-    """Send email only to recipients on the configured corporate domain."""
-    username = settings.cb_email
-    password = settings.cb_email_pwd
-
-    if not username or not password:
-        raise ValueError(
-            "Email sending is not configured. Set CB_EMAIL and "
-            "CB_EMAIL_PWD in your environment."
-        )
-
-    if not to_emails:
-        raise ValueError("At least one recipient email address is required.")
-
-    allowed_domain = settings.allowed_email_domain
-
-    invalid = [
-        address
-        for address in to_emails
-        if not isinstance(address, str)
-        or "@" not in address
-        or address.rsplit("@", 1)[-1].strip().lower() != allowed_domain
-    ]
-
-    if invalid:
-        raise ValueError(
-            f"Recipient domain is not allowed. "
-            f"Allowed domain: {allowed_domain}"
-        )
-
-    return emailer.send_email(
-        subject,
-        body,
-        to_emails,
-        from_email=emailer.username,
-        html=html,
+    """Send e-mail to corporate addresses (HR/managers). In EMAIL_MODE=outbox it is only stored."""
+    return email_service.send_email(
+        to_emails, subject, body, html=html, idempotency_key=idempotency_key
     )
 
 
-@mcp.tool()
-@observed()
-def create_ticket(emp_id: str, item: str, reason: str) -> str:
+@hr_tool()
+def create_ticket(
+    emp_id: str, item: str, reason: str, idempotency_key: str | None = None
+) -> str:
     """Create an IT or equipment request for an employee."""
     ticket_req = TicketCreate(
         emp_id=emp_id,
         item=item,
         reason=reason,
     )
-    return ticket_manager.create_ticket(ticket_req)
+    return ticket_manager.create_ticket(ticket_req, idempotency_key=idempotency_key)
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def update_ticket_status(ticket_id: str, status: str) -> str:
     """Update the status of an existing ticket."""
     ticket_status_update = TicketStatusUpdate(status=status)
@@ -161,8 +172,7 @@ def update_ticket_status(ticket_id: str, status: str) -> str:
     )
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def list_tickets(
     employee_id: str | None = None,
     status: str | None = None,
@@ -175,13 +185,13 @@ def list_tickets(
 
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def schedule_meeting(
     employee_id: str,
     meeting_datetime: datetime,
     topic: str,
     attendee_ids: list[str] | None = None,
+    idempotency_key: str | None = None,
 ) -> str:
     """Schedule one meeting for an employee and optional additional attendees."""
     meeting_req = MeetingCreate(
@@ -190,19 +200,17 @@ def schedule_meeting(
         meeting_dt=meeting_datetime,
         topic=topic,
     )
-    return meeting_manager.schedule_meeting(meeting_req)
+    return meeting_manager.schedule_meeting(meeting_req, idempotency_key=idempotency_key)
 
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def get_meetings(employee_id: str) -> list[dict]:
     """Get the meetings scheduled for an employee."""
     return meeting_manager.get_meetings(employee_id)
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def cancel_meeting(
     employee_id: str,
     meeting_datetime: datetime,
@@ -217,83 +225,55 @@ def cancel_meeting(
     return meeting_manager.cancel_meeting(meeting_req)
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def get_employee_leave_balance(emp_id: str) -> dict:
     """Get an employee's current leave balance."""
     return leave_manager.get_leave_balance(emp_id)
 
 
 
-@observed()
-def apply_leave(emp_id: str, leave_dates: list[date]) -> str:
-    """Legacy direct leave application; use submit_leave_request instead."""
-    return (
-        "This legacy tool is disabled. "
-        "Use submit_leave_request to submit leave for approval."
-    )
-
-
-@mcp.tool()
-@observed()
+@hr_tool()
 def submit_leave_request(
     employee_id: str,
     start_date: str,
     end_date: str,
     reason: str = "",
+    idempotency_key: str | None = None,
 ) -> dict:
-    """Submit a leave request for approval. Dates must use YYYY-MM-DD."""
+    """Submit a leave request for yourself. Dates use YYYY-MM-DD."""
     try:
         start = date.fromisoformat(start_date)
         end = date.fromisoformat(end_date)
-        return leave_manager.submit_leave_request(
-            employee_id, start, end, reason
-        )
-    except ValueError as exc:
-        return {"error": str(exc)}
+    except ValueError:
+        raise ValueError("Dates must use the format YYYY-MM-DD, for example 2026-03-15.") from None
+    return leave_manager.submit_leave_request(
+        employee_id, start, end, reason, idempotency_key=idempotency_key
+    )
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def list_pending_leave_requests() -> list[dict]:
     """List leave requests awaiting a decision."""
     return leave_manager.list_pending_leave_requests()
 
 
-@mcp.tool()
-@observed()
-def decide_leave_request(
-    request_id: int,
-    approver_id: str,
-    decision: str,
-) -> dict:
-    """Approve or reject a pending leave request; approver must be allowlisted."""
-    allowed_approvers = settings.approver_ids
+@hr_tool()
+def decide_leave_request(request_id: int, decision: str) -> dict:
+    """Approve or reject a pending leave request.
 
-    if not allowed_approvers:
-        return {"error": "Leave approval is not configured."}
-
-    if approver_id not in allowed_approvers:
-        return {"error": "Not authorized to approve leave requests."}
-
-    try:
-        return leave_manager.decide_leave_request(
-            request_id, approver_id, decision
-        )
-    except ValueError as exc:
-        return {"error": str(exc)}
+    The decision is made by the logged-in user (MCP_ACTING_USER), who must be the requester's
+    manager or HR - never the requester. There is no approver argument on purpose.
+    """
+    return leave_manager.decide_leave_request(request_id, decision)
 
 
-
-@mcp.tool()
-@observed()
+@hr_tool()
 def get_leave_history(emp_id: str) -> dict:
     """Get an employee's leave history."""
     return leave_manager.get_leave_history(emp_id)
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def get_manager(emp_id: str) -> dict:
     """Return an employee's manager."""
     return {
@@ -303,8 +283,7 @@ def get_manager(emp_id: str) -> dict:
 
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def get_direct_reports(manager_id: str) -> dict:
     """Return the IDs of employees who report directly to a manager."""
     return {
@@ -314,18 +293,19 @@ def get_direct_reports(manager_id: str) -> dict:
 
 
 
-@mcp.tool()
-@observed()
+@hr_tool()
 def list_audit_logs(
     limit: int = 50,
     action: str = "",
     actor_id: str = "",
+    outcome: str = "",
 ) -> list[dict]:
-    """List recent HR audit records, optionally filtered by action or actor."""
+    """List recent audit records (HR only); outcome can be success, denied or failed."""
     return audit_manager.list_audit_logs(
         limit=limit,
         action=action or None,
         actor_id=actor_id or None,
+        outcome=outcome or None,
     )
 
 

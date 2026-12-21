@@ -11,9 +11,10 @@ from hrms.models import Employee
 from hrms.seed import seed_services
 
 
-def test_settings_defaults_and_approver_parsing():
-    s = Settings(_env_file=None, hr_approver_ids=" E001, E002 ,", hr_allowed_email_domain="@ACME.com")
-    assert s.approver_ids == {"E001", "E002"}
+def test_settings_defaults_and_domain_parsing():
+    s = Settings(_env_file=None, hr_allowed_email_domain="@ACME.com")
+    assert not hasattr(s, "approver_ids")  # approvers come from the logged-in user since Phase 2
+    assert s.email_mode == "outbox"
     assert s.allowed_email_domain == "acme.com"
     assert s.database_url.startswith("sqlite:///")
     assert "cb_email_pwd" not in repr(s)

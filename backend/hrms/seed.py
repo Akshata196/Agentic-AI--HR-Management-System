@@ -15,12 +15,16 @@ from hrms import (
     LeaveManager,
     MeetingManager,
     TicketManager,
+    database,
 )
-from hrms.database import SessionLocal
-from hrms.models import Employee, LeaveBalance, LeaveHistory, Meeting, Ticket
+from hrms.context import SYSTEM_USER, Role, acting_as
+from hrms.models import Employee, LeaveBalance, LeaveHistory, LeaveRequest, Meeting, Ticket
 from hrms.schemas import MeetingBase, TicketCreate
 
 SEED = 42
+
+#: Demo roles (fictional people). Everyone else is a plain employee.
+SEED_ROLES = {"E001": Role.HR_ADMIN, "E002": Role.MANAGER, "E003": Role.MANAGER, "E006": Role.MANAGER}
 
 
 def seed_services(
@@ -29,7 +33,12 @@ def seed_services(
     meeting_manager,
     ticket_manager,
 ):
-    """Seed fictional HR data without duplicating existing records."""
+    """Seed fictional HR data without duplicating existing records (runs as the SYSTEM user)."""
+    with acting_as(SYSTEM_USER):
+        return _seed(employee_manager, leave_manager, meeting_manager, ticket_manager)
+
+
+def _seed(employee_manager, leave_manager, meeting_manager, ticket_manager):
     rng = random.Random(SEED)
 
     employees_data = [
@@ -58,13 +67,21 @@ def seed_services(
         except ValueError:
             employee_manager.add_employee(EmployeeCreate(**employee_data))
 
+    # Roles for the demo users (also fixes databases created before roles existed).
+    with database.SessionLocal() as db:
+        for emp_id, role in SEED_ROLES.items():
+            employee = db.get(Employee, emp_id)
+            if employee is not None and employee.role != role.value:
+                employee.role = role.value
+        db.commit()
+
     # 2. Leave balances and history: seed history only when none exists.
     current_date = date.today()
 
     for employee_data in employees_data:
         emp_id = employee_data["emp_id"]
 
-        with SessionLocal() as db:
+        with database.SessionLocal() as db:
             employee_exists = db.get(Employee, emp_id) is not None
             balance_exists = db.get(LeaveBalance, emp_id) is not None
             history_exists = db.scalar(
@@ -80,40 +97,34 @@ def seed_services(
             leave_manager.register_employee(emp_id, balance=rng.randint(5, 20))
 
         if not history_exists:
-            # Seed historical dates directly. These are historical records,
-            # not new leave requests requiring balance deductions.
-            with SessionLocal() as db:
-                request_id = db.scalar(select(func.max(LeaveHistory.request_id)))
-                request_id = (request_id or 0) + 1
-                num_leaves = rng.randint(1, 5)
-                history_rows = []
-
-                for _ in range(num_leaves):
-                    leave_date = current_date - timedelta(days=rng.randint(1, 90))
-                    history_rows.append(
-                        LeaveHistory(
-                            emp_id=emp_id,
-                            leave_date=leave_date,
-                            request_id=request_id,
-                        )
-                    )
-                    request_id += 1
-
+            # Historical approved leave: one approved LeaveRequest per block, and history
+            # rows that carry that request's id (so history always joins to its request).
+            with database.SessionLocal() as db:
+                used: set[date] = set()
+                for _ in range(rng.randint(1, 5)):
+                    start = current_date - timedelta(days=rng.randint(1, 90))
+                    days = [start]
                     if rng.random() > 0.7:
-                        for offset in range(1, rng.randint(2, 5)):
-                            history_rows.append(
-                                LeaveHistory(
-                                    emp_id=emp_id,
-                                    leave_date=leave_date + timedelta(days=offset),
-                                    request_id=request_id - 1,
-                                )
-                            )
-
-                db.add_all(history_rows)
+                        days += [start + timedelta(days=o) for o in range(1, rng.randint(2, 5))]
+                    days = [d for d in days if d not in used]
+                    if not days:
+                        continue
+                    used.update(days)
+                    request = LeaveRequest(
+                        emp_id=emp_id, start_date=min(days), end_date=max(days),
+                        days_requested=len(days), reason="Historical leave (demo data)",
+                        status="approved", decided_at=datetime.now().astimezone(),
+                    )
+                    db.add(request)
+                    db.flush()
+                    db.add_all(
+                        LeaveHistory(emp_id=emp_id, leave_date=d, request_id=request.request_id)
+                        for d in days
+                    )
                 db.commit()
 
     # 3. Meetings: create sample meetings only if the database has none.
-    with SessionLocal() as db:
+    with database.SessionLocal() as db:
         meeting_count = db.scalar(select(func.count()).select_from(Meeting)) or 0
 
     meeting_types = [
@@ -149,7 +160,7 @@ def seed_services(
                     continue
 
     # 4. Tickets: create sample tickets only if none exist.
-    with SessionLocal() as db:
+    with database.SessionLocal() as db:
         ticket_count = db.scalar(select(func.count()).select_from(Ticket)) or 0
 
     ticket_items = [
@@ -181,7 +192,7 @@ def seed_services(
             )
 
     # Return current database counts, not counts of attempted inserts.
-    with SessionLocal() as db:
+    with database.SessionLocal() as db:
         return {
             "employees": db.scalar(
                 select(func.count()).select_from(Employee)

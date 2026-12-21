@@ -6,6 +6,7 @@ in ``.env.example``. Values are read from the process environment first, then fr
 """
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -28,6 +29,13 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     log_dir: Path = BACKEND_DIR / "logs"
 
+    default_leave_balance: int = Field(default=20, ge=0, le=365)
+
+    # Email. EMAIL_MODE=outbox (default) only stores messages in the DB; smtp really sends them.
+    email_mode: Literal["outbox", "smtp"] = "outbox"
+    email_max_retries: int = Field(default=2, ge=0, le=10)
+    email_retry_delay_seconds: float = Field(default=2.0, ge=0, le=60)
+
     # Email (SMTP credentials are optional; only needed when sending real mail).
     cb_email: str | None = None
     cb_email_pwd: str | None = Field(default=None, repr=False)
@@ -35,13 +43,9 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     hr_allowed_email_domain: str = "atliq.com"
 
-    # Comma separated employee IDs allowed to decide leave (temporary until Phase 2/4).
-    hr_approver_ids: str = ""
-
-    @property
-    def approver_ids(self) -> set[str]:
-        """Parsed ``HR_APPROVER_IDS`` as a set of employee IDs."""
-        return {item.strip() for item in self.hr_approver_ids.split(",") if item.strip()}
+    # The employee the MCP stdio server acts as (e.g. E001). Roles come from the employees table.
+    # Without it every MCP tool refuses to run. The web app uses the JWT user instead (Phase 4).
+    mcp_acting_user: str | None = None
 
     @property
     def allowed_email_domain(self) -> str:

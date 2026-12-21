@@ -53,3 +53,54 @@ uv run python mcp_server.py
 - The default DB is now `backend/atliq_hr.db`. To keep the existing data, copy the old root
   `atliq_hr.db` into `backend/` and run `uv run alembic stamp head`. Otherwise start fresh with
   `alembic upgrade head` + `python -m hrms.seed`.
+
+## Phase 2 – Bug fixes and security hardening (2026-12-21)
+**What changed**
+- **Approver spoofing fixed.** `decide_leave_request(request_id, decision)` has no `approver_id` any more.
+  The approver is the authenticated user from `hrms/context.py` (`current_user`; Phase 4 will fill it from the
+  JWT, the MCP server fills it from `MCP_ACTING_USER`). Managers decide only for direct reports, HR for anyone,
+  and nobody for themselves. `HR_APPROVER_IDS` is gone.
+- **Guard layer** (`hrms/guard.py`): one policy table (employee / manager / hr_admin, ownership, "own data or
+  your reports") used by every service method, reads and writes. Employees get `Employee.role` (new column).
+- **Audit of denied and failed attempts**: `audit_logs.outcome` = success / denied / failed, written in a separate
+  transaction so it survives the rollback. `list_audit_logs` is HR-only and can filter by outcome.
+- **Consistent IDs**: approved leave history rows now carry the leave request's own `request_id` (migration
+  0002 also repairs existing rows; the seed and `apply_leave` create real approved requests).
+- **Idempotency keys** (`idempotency_key` argument) for add employee, ticket, leave request, meeting and e-mail.
+- **Transactions / concurrency**: each write is one transaction (change + audit row); balance deduction is one
+  conditional `UPDATE ... WHERE balance >= n`; SQLite uses `BEGIN IMMEDIATE`. Threaded tests prove no overdraw
+  and unique ticket IDs. Submit now also checks balance and overlapping pending requests.
+- **E-mail**: `EMAIL_MODE=outbox|smtp`, `email_outbox` table, `EmailService` with retry/backoff for temporary
+  errors, no retry for auth errors, clear secret-free messages. `send_email` is HR/manager only and audited.
+- **Validation**: stricter pydantic schemas (ID pattern, lengths, e-mail format, control characters, max
+  attendees/days) and friendly messages (`Invalid input - field: reason`).
+- MCP tools now raise errors consistently (no more mixed `{"error": ...}` returns); `apply_leave` removed from
+  the MCP file; tools accept `idempotency_key`.
+- Alembic revision `0002`; README, `.env.example` updated. New config: `EMAIL_MODE`, `EMAIL_MAX_RETRIES`,
+  `EMAIL_RETRY_DELAY_SECONDS`, `MCP_ACTING_USER`, `DEFAULT_LEAVE_BALANCE`.
+
+**Results:** `uv run pytest -q` -> 97 passed (3 repeated runs, concurrency tests stable);
+`uv run ruff check .` -> all checks passed. New tests: `tests/test_phase2_security.py`,
+`tests/test_phase2_reliability.py` (roles, spoofing, audit, idempotency, concurrency, e-mail, validation, migration
++ model/migration drift check).
+
+**How to run (PowerShell, from `backend/`)**
+```powershell
+uv run alembic upgrade head
+uv run python -m hrms.seed
+uv run pytest -q
+uv run ruff check .
+uv run python mcp_server.py
+```
+
+**Manual steps for you**
+- Run `uv run alembic upgrade head` in `backend/` on your existing database (adds roles, outbox, idempotency).
+  If it was created by the old `create_all` and never stamped, first run `uv run alembic stamp 0001`.
+  Then run `uv run python -m hrms.seed` once: it assigns the demo roles (E001 HR admin; E002, E003, E006 managers).
+  For your own employees set roles by hand in the DB or ask for a helper in Phase 4.
+- Add to your `.env` (I did not touch it): `MCP_ACTING_USER=E001` (or another employee ID). Without it every MCP
+  tool refuses to run. `HR_APPROVER_IDS` is no longer used and can be deleted. Optional: `EMAIL_MODE=smtp`
+  if you really want to send mail (default `outbox` only stores messages).
+- Heads-up for Phase 6: the MCP `decide_leave_request` tool still exists (acting as `MCP_ACTING_USER`). The
+  roadmap's rule "the AI can never approve" will be enforced by leaving it out of the agent's tool list.
+

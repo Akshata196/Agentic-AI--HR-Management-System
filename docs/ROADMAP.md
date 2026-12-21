@@ -26,16 +26,16 @@ Each phase ends with: tests passing, ROADMAP ticked, PROGRESS.md updated, one gi
 - [x] All tests pass from `backend/`
 
 ## Phase 2 – Bug fixes and security hardening
-- [ ] Fix approver spoofing: decisions use the authenticated user, not a passed-in id
+- [x] Fix approver spoofing: decisions use the authenticated user, not a passed-in id
       (temporary: a `current_user` dependency/context that Phase 4 fills from JWT)
-- [ ] Role-based guard layer for every write action (Employee / Manager / HR Admin)
-- [ ] Audit log records denied and failed attempts, not only successes
-- [ ] Consistent IDs between leave requests and leave history
-- [ ] Idempotency keys for create actions (no duplicate employees/tickets/leaves on retry)
-- [ ] Database transactions for multi-step writes; concurrency test for leave balance
-- [ ] Email: `EMAIL_MODE=outbox|smtp`; outbox table; retry + clear errors for SMTP
-- [ ] Input validation everywhere (pydantic), friendly error messages
-- [ ] Tests for every fix (especially security regression tests)
+- [x] Role-based guard layer for every write action (Employee / Manager / HR Admin)
+- [x] Audit log records denied and failed attempts, not only successes
+- [x] Consistent IDs between leave requests and leave history
+- [x] Idempotency keys for create actions (no duplicate employees/tickets/leaves on retry)
+- [x] Database transactions for multi-step writes; concurrency test for leave balance
+- [x] Email: `EMAIL_MODE=outbox|smtp`; outbox table; retry + clear errors for SMTP
+- [x] Input validation everywhere (pydantic), friendly error messages
+- [x] Tests for every fix (especially security regression tests)
 
 ## Phase 3 – Business logic upgrades
 Leave engine:
