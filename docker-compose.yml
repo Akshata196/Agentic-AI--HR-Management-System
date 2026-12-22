@@ -1,0 +1,64 @@
+# Whole app with Postgres:  docker compose up --build
+#   web  -> http://localhost:8080      api -> http://localhost:8000/docs
+# Secrets come from a .env file next to this file (Compose reads it automatically). See .env.example.
+services:
+  db:
+    image: pgvector/pgvector:pg16        # Postgres + the pgvector extension used by the policy search
+    environment:
+      POSTGRES_USER: hrassist
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: hrassist
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hrassist -d hrassist"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped              # no published port: only the backend can reach the database
+
+  backend:
+    build: ./backend
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://hrassist:${POSTGRES_PASSWORD}@db:5432/hrassist
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (32+ random characters)}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080}
+      DEMO_PASSWORD_HR: ${DEMO_PASSWORD_HR:-}
+      DEMO_PASSWORD_MANAGER: ${DEMO_PASSWORD_MANAGER:-}
+      DEMO_PASSWORD_EMPLOYEE: ${DEMO_PASSWORD_EMPLOYEE:-}
+      DEMO_PASSWORD_CEO: ${DEMO_PASSWORD_CEO:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      LLM_MODEL: ${LLM_MODEL:-gemini-3.5-flash-lite}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      EMAIL_MODE: outbox
+      SCHEDULER_ENABLED: "true"
+      LOG_FORMAT: json
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+    volumes:
+      - ragdata:/app/.rag                # downloaded embedding model + policy index
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ${VITE_API_URL:-http://localhost:8000}
+        VITE_DEMO_PASSWORD_HR: ${DEMO_PASSWORD_HR:-}
+        VITE_DEMO_PASSWORD_MANAGER: ${DEMO_PASSWORD_MANAGER:-}
+        VITE_DEMO_PASSWORD_EMPLOYEE: ${DEMO_PASSWORD_EMPLOYEE:-}
+        VITE_DEMO_PASSWORD_CEO: ${DEMO_PASSWORD_CEO:-}
+    depends_on:
+      - backend
+    ports:
+      - "8080:80"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  ragdata:

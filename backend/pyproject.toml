@@ -20,6 +20,7 @@ dependencies = [
     "httpx>=0.28.1",
     "fastembed>=0.10.0",
     "chromadb>=1.5.9",
+    "psycopg[binary]>=3.2",
 ]
 
 [dependency-groups]

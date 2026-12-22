@@ -28,6 +28,8 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{(BACKEND_DIR / 'atliq_hr.db').as_posix()}"
     log_level: str = "INFO"
     log_dir: Path = BACKEND_DIR / "logs"
+    # json = one JSON object per line (production / containers); text = readable lines for local work.
+    log_format: Literal["json", "text"] = "json"
 
     # Leave engine. ``default_leave_balance`` is the yearly CASUAL quota (kept for compatibility).
     default_leave_balance: int = Field(default=20, ge=0, le=365)

@@ -1,4 +1,4 @@
-"""Turn service-layer exceptions into clean JSON error responses: ``{"detail": "..."}``."""
+"""Turn service-layer exceptions into clean JSON error responses: ``{"detail": "...", "request_id": "..."}``."""
 import logging
 
 from fastapi import FastAPI, Request
@@ -6,6 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import ValidationError
 
+from api.logging_setup import get_request_id
 from hrms.errors import (
     AuthenticationError,
     AuthorizationError,
@@ -17,7 +18,11 @@ logger = logging.getLogger("atliq.api")
 
 
 def _json(status: int, detail: str, headers: dict | None = None) -> JSONResponse:
-    return JSONResponse(status_code=status, content={"detail": detail}, headers=headers)
+    content: dict = {"detail": detail}
+    request_id = get_request_id()
+    if request_id:
+        content["request_id"] = request_id  # lets a user quote it when reporting a problem
+    return JSONResponse(status_code=status, content=content, headers=headers)
 
 
 def register_error_handlers(app: FastAPI) -> None:

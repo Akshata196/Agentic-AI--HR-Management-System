@@ -18,6 +18,7 @@ from sqlalchemy import text
 
 from api.errors import register_error_handlers
 from api.limiter import limiter
+from api.logging_setup import REQUEST_ID_HEADER, RequestContextMiddleware, configure_logging
 from api.routers import (
     audit,
     auth,
@@ -62,6 +63,7 @@ async def lifespan(_: FastAPI):
 def create_app() -> FastAPI:
     """Build the application (a function so tests can make fresh instances)."""
     settings = get_settings()
+    configure_logging(settings.log_level, settings.log_format, settings.log_dir / "api.log")
     app = FastAPI(title="AtliQ HR Assist API", version=VERSION, description=DESCRIPTION, lifespan=lifespan)
 
     app.state.limiter = limiter
@@ -74,7 +76,10 @@ def create_app() -> FastAPI:
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
         allow_credentials=False,
+        expose_headers=[REQUEST_ID_HEADER],
     )
+    # Added last = outermost: every response (even CORS pre-flights and 500s) gets a request ID.
+    app.add_middleware(RequestContextMiddleware)
 
     @app.get("/health", tags=["health"], summary="Liveness and database check")
     @limiter.exempt

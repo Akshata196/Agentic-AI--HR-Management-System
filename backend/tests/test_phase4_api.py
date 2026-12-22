@@ -114,7 +114,7 @@ def test_bad_credentials_give_one_generic_message_and_are_audited(client):
     wrong = client.post("/api/auth/login", json={"login": "E101", "password": "nope-nope-nope"})
     unknown = client.post("/api/auth/login", json={"login": "NOBODY", "password": "nope-nope-nope"})
     assert wrong.status_code == unknown.status_code == 401
-    assert wrong.json() == unknown.json()
+    assert wrong.json()["detail"] == unknown.json()["detail"]
     rows = client.get("/api/audit?action=auth.login&outcome=denied", headers=auth(client, "HR01")).json()
     assert len(rows) == 2
 
