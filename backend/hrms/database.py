@@ -35,6 +35,8 @@ engine = create_engine(
     DATABASE_URL,
     connect_args=connect_args,
     pool_pre_ping=True,
+    # Hosted Postgres (Neon free) closes idle connections; recycle before that happens.
+    **({} if DATABASE_URL.startswith("sqlite") else {"pool_recycle": 240}),
 )
 
 if DATABASE_URL.startswith("sqlite"):

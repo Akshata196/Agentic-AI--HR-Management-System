@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -113,6 +113,27 @@ class Settings(BaseSettings):
     # How long a "please confirm" card stays valid.
     agent_confirm_ttl_seconds: int = Field(default=600, ge=30, le=3600)
     rate_limit_chat: str = "20/minute"
+
+    # --- Demo hosting (Phase 10) ---------------------------------------------
+    # Create missing tables and load the fictional demo data when the API starts (safe to repeat).
+    auto_seed: bool = False
+    # Marks this deployment as a public demo. Only then may the data be wiped and re-seeded.
+    demo_mode: bool = False
+    # DEMO_MODE only: wipe everything and re-seed each time the API starts (free hosts restart often).
+    demo_reset_on_start: bool = False
+    # DEMO_MODE + SCHEDULER_ENABLED: wipe and re-seed every night at DEMO_RESET_HOUR_UTC.
+    demo_reset_nightly: bool = False
+    demo_reset_hour_utc: int = Field(default=3, ge=0, le=23)
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg_driver(cls, value: str) -> str:
+        """Hosted Postgres (Neon, Render) hands out ``postgres://`` / ``postgresql://`` URLs; use psycopg 3."""
+        value = value.strip()
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix):]
+        return value
 
     @property
     def cors_origin_list(self) -> list[str]:

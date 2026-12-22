@@ -373,3 +373,31 @@ docker compose up --build      # web http://localhost:8080, API http://localhost
 - The Docker files and the compose file are **untested**: the Docker daemon was not running here. Start Docker Desktop and run `docker compose up --build`; fix anything it reports. Add `POSTGRES_PASSWORD` (and a real `JWT_SECRET`) to your `.env`. Postgres itself (and the migrations / pgvector store on it) has never been run.
 - Push the branch and check the first GitHub Actions run; the Playwright and Docker jobs have only been run locally / not at all.
 - Read the open items in `docs/SECURITY.md` (no CSP, token in localStorage, no dependency scanning).
+
+
+## Phase 10 – Free deployment prep and showcase (2026-12-22)
+**What changed**
+- `render.yaml`: Render free web service, **native Python build with uv** (no Docker), health check `/health`, secrets as `sync: false`, `JWT_SECRET` generated, demo settings fixed.
+- `frontend/vercel.json`: Vite build, SPA rewrite, security headers, long cache for `/assets`.
+- Demo re-seed: new `backend/hrms/demo.py` and settings `AUTO_SEED`, `DEMO_MODE`, `DEMO_RESET_ON_START`, `DEMO_RESET_NIGHTLY`, `DEMO_RESET_HOUR_UTC` (in `.env.example`). The API seeds/resets on start; a nightly APScheduler job resets at the set hour. The **wipe only runs when `DEMO_MODE=true`** (otherwise it raises / is ignored).
+- `DATABASE_URL` from Neon/Render (`postgres://`, `postgresql://`) is converted to the psycopg driver automatically; Postgres connections are recycled every 4 minutes (Neon closes idle ones).
+- `docs/DEPLOY.md`: beginner, Windows-friendly, click-by-click guide for Neon, Render and Vercel (env variables per site, how to check, troubleshooting).
+- README rewritten (CI badge on top, live-demo placeholder, Mermaid architecture, stack, engineering decisions, local run). The old README is kept as `docs/FEATURES_REFERENCE.md`.
+- `latest-fake.*` evaluation files are no longer tracked (`git rm --cached`, `.gitignore`). The eval test still writes them to a temp dir.
+
+**Results:** backend `uv run pytest -q` -> 289 passed (14 new in `tests/test_phase10_deploy.py`: URL conversion, seed repeatable, reset refused outside DEMO_MODE, reset wipes and re-seeds, startup flags, nightly job, render.yaml / vercel.json checks); `uv run ruff check .` clean. No frontend code changed.
+
+**How to run/test (PowerShell, in backend/)**
+```powershell
+uv run pytest -q ; uv run ruff check .
+```
+Deploy: follow `docs/DEPLOY.md`.
+
+**Manual steps for you**
+- Push the branch (`git push -u origin pro-ui`), then follow `docs/DEPLOY.md`. Check the first GitHub Actions run so the README badge turns green (the badge points at the `pro-ui` branch).
+- Nothing was deployed or run against Neon/Render/Vercel from here: `render.yaml`, the Postgres path (tables, pgvector, reset with `drop_all`) and `vercel.json` are **untested on the real services**. Expect to fix small things on the first deploy.
+- `PYTHON_VERSION=3.13.5` in `render.yaml` must be a version Render offers; change it if the build complains.
+- Render free has 512 MB, so the blueprint uses `POLICY_EMBEDDER=hash` (lower quality search). fastembed probably needs a bigger plan. Keep the same embedder after the first index: pgvector stores a fixed vector size.
+- Free Render sleeps after 15 min; the nightly reset only runs while it is awake, but `DEMO_RESET_ON_START` resets on every wake-up.
+- The demo passwords are baked into the public frontend (`VITE_DEMO_PASSWORD_*`); use throw-away values.
+- Add screenshots/GIF to the README (placeholder left) and the real live-demo link.

@@ -109,9 +109,20 @@ def job_reminders() -> None:
     _as_system("reminders", lambda: ReminderManager().send_reminders())()
 
 
+def job_demo_reset() -> None:
+    """Nightly wipe + re-seed of the public demo (only registered when DEMO_MODE and DEMO_RESET_NIGHTLY)."""
+    from hrms.demo import reset_demo_data
+
+    _as_system("demo_reset", reset_demo_data)()
+
+
 def build_scheduler() -> BackgroundScheduler:
     """Create (not start) the scheduler with all jobs registered."""
     scheduler = BackgroundScheduler(timezone="UTC")
+    settings = get_settings()
+    if settings.demo_mode and settings.demo_reset_nightly:
+        scheduler.add_job(job_demo_reset, "cron", hour=settings.demo_reset_hour_utc, minute=0,
+                          id="demo_reset", replace_existing=True)
     scheduler.add_job(job_year_end, "cron", month=1, day=1, hour=0, minute=5, id="year_end", replace_existing=True)
     scheduler.add_job(job_accrual, "cron", day=1, hour=0, minute=30, id="accrual", replace_existing=True)
     scheduler.add_job(job_escalation, "cron", minute=15, id="escalation", replace_existing=True)

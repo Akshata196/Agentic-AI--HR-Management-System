@@ -50,6 +50,9 @@ Business rules, permissions and the audit log live in the service layer (`hrms/`
 async def lifespan(_: FastAPI):
     """Create missing tables and start the background jobs (if enabled)."""
     database.init_db()
+    from hrms.demo import run_startup_tasks
+
+    run_startup_tasks()  # optional demo seed / reset (AUTO_SEED, DEMO_RESET_ON_START)
     from hrms.jobs import start_scheduler
 
     scheduler = start_scheduler()

@@ -122,10 +122,11 @@ Other modules:
 - [x] Security review checklist in `docs/SECURITY.md`
 
 ## Phase 10 – Free deployment prep and showcase
-- [ ] `render.yaml` for backend (Render free), `vercel.json` for frontend (Vercel free),
+- [x] `render.yaml` for backend (Render free), `vercel.json` for frontend (Vercel free),
       Neon free Postgres instructions
-- [ ] Auto re-seed demo data on startup / nightly
-- [ ] `docs/DEPLOY.md` step-by-step for the user (Windows friendly)
-- [ ] README rewrite: live demo link placeholder, screenshots/GIF, architecture diagram
+- [x] Auto re-seed demo data on startup / nightly
+- [x] `docs/DEPLOY.md` step-by-step for the user (Windows friendly)
+- [x] README rewrite: live demo link placeholder, screenshots/GIF, architecture diagram
       (Mermaid), tech stack, engineering decisions (why 2 agents, why HITL, why
       deterministic workflows), how to run locally
+      (screenshots/GIF: placeholder left in README; the user adds them after the first deploy)
