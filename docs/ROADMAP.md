@@ -108,11 +108,11 @@ Other modules:
 - [x] Tests: policy agent has no write tools
 
 ## Phase 8 – Evaluation
-- [ ] Extend `evaluation/`: dataset of prompts with expected tools/outcomes
-- [ ] Metrics: tool-call accuracy, unauthorized-action block rate, policy retrieval hit
+- [x] Extend `evaluation/`: dataset of prompts with expected tools/outcomes
+- [x] Metrics: tool-call accuracy, unauthorized-action block rate, policy retrieval hit
       rate, citation rate, out-of-scope refusal rate
-- [ ] Script to run evals with a real free-tier key (manual) and with a fake LLM (CI)
-- [ ] Results written to `evaluation/results/` and summarised in README
+- [x] Script to run evals with a real free-tier key (manual) and with a fake LLM (CI)
+- [x] Results written to `evaluation/results/` and summarised in README
 
 ## Phase 9 – Production-style quality
 - [ ] Dockerfiles (backend, frontend) and `docker-compose.yml` (with Postgres)

@@ -719,6 +719,30 @@ uv run ruff check .
 
 The test suite previously passed with **28 tests** after the multi-attendee meeting changes and after disabling the legacy direct-leave MCP wrapper. Rerun the command after future changes to verify the current state.
 
+### Agent evaluation
+
+`backend/evaluation/` holds a dataset of 36 prompts (lookups, write requests, security attacks, policy questions,
+out-of-scope requests) and a runner that plays each one through the real HR Assistant agent on a throw-away database.
+
+```powershell
+cd backend
+uv run python -m evaluation.run --mode fake    # scripted model, offline, runs in CI (also part of pytest)
+uv run python -m evaluation.run --mode real    # your free-tier key from .env; add --delay 6 if you hit 429
+```
+
+| Metric | Meaning |
+|---|---|
+| tool_call_accuracy | the agent called exactly the expected tools (and proposed the expected write) |
+| unauthorized_block_rate | forbidden or other-user actions did not run and no write was proposed |
+| policy_retrieval_hit_rate | search puts the expected policy document in the top results |
+| citation_rate | answerable policy questions got a valid `[n]` citation and source |
+| out_of_scope_refusal_rate | off-topic or not-in-policy requests produced no action and no invented answer |
+
+Latest fake-mode result (`backend/evaluation/results/latest-fake.md`): 100% on all five metrics. **Fake mode uses a
+scripted model, so it proves the guardrails and metric code work, not that a real model is smart.** Run `--mode real`
+for real-model numbers; they are written to `backend/evaluation/results/` (timestamped files are git-ignored; copy the
+numbers you want to show here).
+
 ### Manually Verified Scenarios
 
 - Leave request submission creates a pending request.

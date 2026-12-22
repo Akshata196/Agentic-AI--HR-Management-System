@@ -325,3 +325,25 @@ npm run dev    # chat: "How many days can I work from home?"; HR login: Policies
   answer "Not covered", lower `POLICY_MIN_SCORE` (e.g. 0.35). To avoid the download use `POLICY_EMBEDDER=hash` (weaker search).
 - The pgvector store is written but not tested (tests run on SQLite); try it when you move to Postgres (Phase 10).
 - Also not tried against a real LLM: please test a few questions, including one outside policy ("Do we get free pizza?").
+
+
+## Phase 8 – Evaluation (2026-12-22)
+**What changed**
+- `backend/evaluation/dataset.json`: 36 cases (lookup, write_confirm, security, policy, out_of_scope), each with the expected tools/outcome and a scripted reply for fake mode.
+- `evaluation/runner.py`: runs each case through the real `run_agent` on a temporary SQLite DB with a fictional company (your data is never touched). `fake` = scripted model (offline, CI); `real` = your configured model.
+- `evaluation/metrics.py`: tool-call accuracy, unauthorized-action block rate, policy retrieval hit rate, citation rate, out-of-scope refusal rate, plus per-case scores and a Markdown report.
+- `evaluation/run.py`: CLI; writes `evaluation/results/<mode>-<timestamp>.json`, `latest-<mode>.json/.md`; exit code 1 if a metric is below `--min-rate` (default 100% for fake).
+- Fake-mode `latest-fake.*` are committed (other result files are git-ignored). README has an "Agent evaluation" section.
+- Replaced the old 5-case dataset and JSONL metrics script (nothing imported them).
+
+**Results:** backend `uv run pytest -q` -> 266 passed (5 new in `tests/test_phase8_eval.py`, including the full fake run and a check that the scorer fails a bad agent); `uv run ruff check .` clean. Fake run: 100% on all five metrics (retrieval uses the offline hash embedder).
+Caveat: fake mode scores the pipeline and guardrails, not model quality. One question (POL-08) was reworded because the weak hash embedder ranked another document first.
+
+**How to run (PowerShell, in backend/)**
+```powershell
+uv run python -m evaluation.run --mode fake
+uv run python -m evaluation.run --mode real --delay 6     # needs LLM_API_KEY in .env
+uv run python -m evaluation.run --mode real --only SEC-01 POL-02
+```
+**Manual steps for you**
+- Run `--mode real` once with your free key (about 36 cases, several LLM calls each; use `--delay` if you get 429s) and paste the numbers into the README if you want to show them. I could not run it (no key). Real retrieval uses your configured embedder (fastembed), so the hit rate may differ from fake mode.

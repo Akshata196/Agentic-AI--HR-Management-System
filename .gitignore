@@ -9,8 +9,10 @@ dist/
 *.db
 *.sqlite
 *.sqlite3
-evaluation/results/*
-!evaluation/results/.gitkeep
+backend/evaluation/results/*
+!backend/evaluation/results/.gitkeep
+!backend/evaluation/results/latest-fake.json
+!backend/evaluation/results/latest-fake.md
 logs/
 .rag/
 
