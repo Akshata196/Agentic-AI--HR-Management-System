@@ -5,15 +5,20 @@
 An agentic AI HR system: a **React web app**, a **FastAPI backend**, an **MCP server** and **two AI agents**, all
 sharing one service layer for leave, onboarding, meetings, tickets, policies and audit. Everything runs on free tiers.
 
-> **Live demo:** _coming soon_ - `https://YOUR-APP.vercel.app` (placeholder; see [docs/DEPLOY.md](docs/DEPLOY.md) to publish your own).
-> The demo is fictional data that resets automatically. Demo logins: HR Admin, Manager, Employee (one-click buttons).
+> **Live demo:** <https://agentic-ai-hr-management-system.vercel.app/>
+> (API: <https://atliq-hr-assist-api.onrender.com> - [API docs](https://atliq-hr-assist-api.onrender.com/docs))
+>
+> * **The first load can take about 1 minute**: the free server goes to sleep when idle and has to wake up.
+> * **Demo data resets automatically** (on every wake-up and nightly). All people and data are fictional.
+> * Log in with the one-click **HR Admin / Manager / CEO / Employee** buttons.
 
-<!-- Add screenshots/GIF here after the first deployment, e.g.:
-![Dashboard](docs/screenshots/dashboard.png)
-![Leave approval](docs/screenshots/approvals.gif)
--->
-**Screenshots / GIF:** not added yet. Capture the dashboard, the leave approval and the chat panel, save them in
-`docs/screenshots/` and link them here.
+## Screenshots
+
+| Login with one-click demo roles | Dashboard (HR Admin) |
+|---|---|
+| ![Login page with demo role buttons](Demo/SS3.png) | ![Dashboard with KPI cards and charts](Demo/SS4.png) |
+| **Onboarding workflow (deterministic steps)** | **HR Assistant: policy answer with sources, and a confirm card before a write** |
+| ![Onboarding workflow run with all steps completed](Demo/SS5.png) | ![HR Assistant chat with cited policy answer and leave confirmation](Demo/SS6.png) |
 
 ## What it does
 
