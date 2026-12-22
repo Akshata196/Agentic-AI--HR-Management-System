@@ -347,3 +347,29 @@ uv run python -m evaluation.run --mode real --only SEC-01 POL-02
 ```
 **Manual steps for you**
 - Run `--mode real` once with your free key (about 36 cases, several LLM calls each; use `--delay` if you get 429s) and paste the numbers into the README if you want to show them. I could not run it (no key). Real retrieval uses your configured embedder (fastembed), so the hit rate may differ from fake mode.
+
+
+## Phase 9 – Production-style quality (2026-12-22)
+**What changed**
+- `backend/api/logging_setup.py`: JSON logs (`LOG_FORMAT=json|text`) with a request ID on every line; `X-Request-ID` header (safe caller IDs kept, others replaced); one access-log line per request without query strings/headers; plain-ASGI middleware (chat streaming unaffected) that turns unexpected exceptions into a clean 500 containing the `request_id`. Error bodies now include `request_id`.
+- Fixed `alembic/env.py` so running migrations no longer disables the app's loggers.
+- Docker: `backend/Dockerfile` (non-root, healthcheck, entrypoint creates tables and seeds), `frontend/Dockerfile` (+ nginx SPA config and security headers), `docker-compose.yml` (pgvector Postgres with no published port, API, web). Added `psycopg[binary]` for Postgres.
+- `.github/workflows/ci.yml`: backend ruff + pytest + fake-LLM eval; frontend build + vitest; Playwright e2e; Docker image builds.
+- Playwright e2e (`frontend/e2e/`): login, onboarding, leave apply -> manager approve -> employee sees approved. It starts its own API (port 8100, temporary SQLite, `LEAVE_AUTO_APPROVE=false`) and Vite (port 5174), so it never touches your real data or `.env`.
+- `docs/SECURITY.md`: review checklist with known gaps.
+
+**Results:** backend `uv run pytest -q` -> all passed (9 new in `tests/test_phase9_logging.py`); `uv run ruff check .` clean; frontend `npm test` 31 passed, `npm run build` OK; `npm run e2e` 3 passed.
+
+**How to run (PowerShell)**
+```powershell
+# backend/
+uv run pytest -q ; uv run ruff check .
+# frontend/   (first time: npx playwright install chromium)
+npm test ; npm run build ; npm run e2e
+# whole stack (repo root, after adding POSTGRES_PASSWORD and JWT_SECRET to your .env)
+docker compose up --build      # web http://localhost:8080, API http://localhost:8000/docs
+```
+**Manual steps for you**
+- The Docker files and the compose file are **untested**: the Docker daemon was not running here. Start Docker Desktop and run `docker compose up --build`; fix anything it reports. Add `POSTGRES_PASSWORD` (and a real `JWT_SECRET`) to your `.env`. Postgres itself (and the migrations / pgvector store on it) has never been run.
+- Push the branch and check the first GitHub Actions run; the Playwright and Docker jobs have only been run locally / not at all.
+- Read the open items in `docs/SECURITY.md` (no CSP, token in localStorage, no dependency scanning).

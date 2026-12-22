@@ -115,11 +115,11 @@ Other modules:
 - [x] Results written to `evaluation/results/` and summarised in README
 
 ## Phase 9 – Production-style quality
-- [ ] Dockerfiles (backend, frontend) and `docker-compose.yml` (with Postgres)
-- [ ] GitHub Actions: lint + backend tests + frontend build/test on every push
-- [ ] Structured JSON logging with request IDs; error handling middleware
-- [ ] Playwright end-to-end tests: login, onboarding, leave apply → approve
-- [ ] Security review checklist in `docs/SECURITY.md`
+- [x] Dockerfiles (backend, frontend) and `docker-compose.yml` (with Postgres)
+- [x] GitHub Actions: lint + backend tests + frontend build/test on every push
+- [x] Structured JSON logging with request IDs; error handling middleware
+- [x] Playwright end-to-end tests: login, onboarding, leave apply → approve
+- [x] Security review checklist in `docs/SECURITY.md`
 
 ## Phase 10 – Free deployment prep and showcase
 - [ ] `render.yaml` for backend (Render free), `vercel.json` for frontend (Vercel free),

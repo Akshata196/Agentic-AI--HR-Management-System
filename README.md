@@ -859,3 +859,11 @@ The project combines natural-language interaction with deterministic business lo
 - **Upgraded branch:** [upgrade-hitl](https://github.com/Akshata196/Agentic-AI--HR-Management-System/tree/upgrade-hitl)
 
 **Upgraded branch:** `upgrade-hitl`
+
+### Docker, CI and end-to-end tests (Phase 9)
+
+* `docker compose up --build` starts Postgres, the API (http://localhost:8000/docs) and the web app (http://localhost:8080).
+  Needs `POSTGRES_PASSWORD` and `JWT_SECRET` in `.env` (see `.env.example`).
+* GitHub Actions (`.github/workflows/ci.yml`): lint, backend tests, frontend build/test, Playwright, Docker builds.
+* End-to-end tests: `cd frontend; npx playwright install chromium; npm run e2e` (own temporary database, never your data).
+* Logs are JSON with a request ID (`LOG_FORMAT=text` for readable lines). Security checklist: [docs/SECURITY.md](docs/SECURITY.md).
